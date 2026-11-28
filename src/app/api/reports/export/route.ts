@@ -22,6 +22,10 @@ import {
   addEmployeeAdvanceSummaries,
   formatAdvanceDetails,
 } from "@/lib/reports/advance-details";
+import {
+  getAttendanceExportColumns,
+  getVisibleAttendanceExportHeaders,
+} from "@/lib/reports/attendance-export-columns";
 import { dateAfter, getIndiaMonth, getMonthDates } from "@/lib/payroll/dates";
 import { dateOnlySchema, objectIdSchema } from "@/lib/validation/common";
 import type {
@@ -49,6 +53,7 @@ const querySchema = z.object({
   outletId: objectIdSchema.optional(),
   outletIds: z.array(objectIdSchema).max(100).optional(),
   employeeId: objectIdSchema.optional(),
+  excludeColumns: z.array(z.string().max(120)).max(100).default([]),
 });
 
 type ExportRow = Record<string, string | number | boolean | null>;
@@ -203,6 +208,7 @@ export async function GET(request: Request) {
         ? url.searchParams.getAll("outletIds")
         : undefined,
       employeeId: url.searchParams.get("employeeId") || undefined,
+      excludeColumns: url.searchParams.getAll("excludeColumns"),
     });
     const requestedOutletIds = query.outletIds?.length
       ? [...new Set(query.outletIds)]
@@ -251,6 +257,9 @@ export async function GET(request: Request) {
     );
     const db = await getDb();
     const canReadSalary = actor.permissions.includes("salary.read");
+    const excludedAttendanceColumns = new Set(
+      query.type === "attendance" ? query.excludeColumns : [],
+    );
     const uniformItems =
       query.type === "attendance" && canReadSalary
         ? getUniformReportItems(
@@ -342,11 +351,16 @@ export async function GET(request: Request) {
             ...row,
           })),
         );
-      const headers = rows.length
-        ? [...new Set(rows.flatMap((row) => Object.keys(row)))]
-        : query.type === "attendance"
-          ? ["Outlet Name", ...emptyHeaders(query.type, canReadSalary, uniformItems)]
-          : emptyHeaders(query.type, canReadSalary, uniformItems);
+      const headers =
+        query.type === "attendance"
+          ? getVisibleAttendanceExportHeaders(
+              rows,
+              ["Outlet Name", ...emptyHeaders(query.type, canReadSalary, uniformItems)],
+              excludedAttendanceColumns,
+            )
+          : rows.length
+            ? [...new Set(rows.flatMap((row) => Object.keys(row)))]
+            : emptyHeaders(query.type, canReadSalary, uniformItems);
       const csv = [
         headers.map(csvCell).join(","),
         ...rows.map((row) => headers.map((header) => csvCell(row[header])).join(",")),
@@ -375,9 +389,16 @@ export async function GET(request: Request) {
       const sheet = workbook.addWorksheet(
         sheetName(`${item.outlet.code} ${item.outlet.name}`, workbook),
       );
-      const headers = item.rows.length
-        ? [...new Set(item.rows.flatMap((row) => Object.keys(row)))]
-        : emptyHeaders(query.type, salaryAllowed, uniformItems);
+      const headers =
+        query.type === "attendance"
+          ? getVisibleAttendanceExportHeaders(
+              item.rows,
+              emptyHeaders(query.type, salaryAllowed, uniformItems),
+              excludedAttendanceColumns,
+            )
+          : item.rows.length
+            ? [...new Set(item.rows.flatMap((row) => Object.keys(row)))]
+            : emptyHeaders(query.type, salaryAllowed, uniformItems);
       sheet.addRow(headers);
       for (const row of item.rows)
         sheet.addRow(headers.map((header) => safeCell(row[header])));
@@ -417,7 +438,14 @@ export async function GET(request: Request) {
     // Zero worksheets wali workbook Excel me corrupt/blank khulti hai.
     if (workbook.worksheets.length === 0) {
       const sheet = workbook.addWorksheet("No data");
-      const headers = emptyHeaders(query.type, salaryAllowed, uniformItems);
+      const headers =
+        query.type === "attendance"
+          ? getVisibleAttendanceExportHeaders(
+              [],
+              emptyHeaders(query.type, salaryAllowed, uniformItems),
+              excludedAttendanceColumns,
+            )
+          : emptyHeaders(query.type, salaryAllowed, uniformItems);
       sheet.addRow(headers);
       styleSheet(sheet, true);
     }
@@ -1450,43 +1478,7 @@ function emptyHeaders(
   if (type === "away")
     return ["Employee", "Employee Code", "Outlet", "Date", "Status"];
   if (type === "attendance") {
-    const headers = [
-      "Outlet",
-      "Employee Code",
-      "Employee",
-      "Designation",
-      "Present",
-      "Absent",
-      "Half Days",
-      "Week Offs",
-      "Attendance Filled Days",
-      "Present Dates",
-      "Absent Dates",
-      "Half Day Dates",
-      "Week Off Dates",
-      "Missing Dates",
-      "Unsubmitted Dates",
-    ];
-    if (canReadSalary)
-      headers.push(
-        "Fixed Monthly Salary INR",
-        "Salary per Paid Day INR",
-        "Paid Attendance Days",
-        "Attendance Salary Before Deductions INR",
-        "Advance Details (Date / Amount INR)",
-        "Total Advances INR",
-        "Advance Deduction INR",
-        "Employee ESI INR",
-        "Employee PF INR",
-        "Employer PF INR",
-        "Loan Deduction INR",
-        "Other Deductions INR",
-        ...uniformItems.map(uniformColumnName),
-        "Total Uniform Deduction INR",
-        "Remaining Uniform Balance INR",
-        "Net Payable INR",
-      );
-    return headers;
+    return getAttendanceExportColumns(canReadSalary, uniformItems);
   }
   if (type === "salary")
     return [

@@ -71,7 +71,6 @@
     WorkspaceData,
   } from "@/lib/ui-types";
   import {
-    allPermissionValues,
     designationPermissionGroups,
     designationOnlyPermissionSet,
     legacyOutletDefaultPermissions,
@@ -97,6 +96,10 @@
     calculateNetPayable,
   } from "@/lib/payroll/calculate";
   import { UNIFORM_ITEM_LABELS } from "@/lib/uniform-deductions";
+  import {
+    ATTENDANCE_EXPORT_DEFAULT_HIDDEN_COLUMNS,
+    getAttendanceExportColumns,
+  } from "@/lib/reports/attendance-export-columns";
   import {
     expectedCompletionMonth,
     loanScheduleSummary,
@@ -8005,7 +8008,7 @@
         setEditingId("");
         setName("");
         setDescription("");
-        setPermissions([...allPermissionValues]);
+        setPermissions([]);
         setError("");
         return;
       }
@@ -9268,6 +9271,8 @@
     const [busy, setBusy] = useState<ExportFormat | null>(null);
     const [error, setError] = useState("");
     const [employeeId, setEmployeeId] = useState("");
+    const [excludedAttendanceColumns, setExcludedAttendanceColumns] =
+      useState<string[]>([...ATTENDANCE_EXPORT_DEFAULT_HIDDEN_COLUMNS]);
     const dateInputError =
       !parseReportDate(fromInput) || !parseReportDate(toInput)
         ? "Enter dates in DD/MM/YYYY format."
@@ -9315,6 +9320,10 @@
       outletIds: outletSelection,
       employeeId,
     });
+    const attendanceExportColumns = getAttendanceExportColumns(
+      employeeReport.canReadSalary,
+      employeeReport.uniformItems,
+    );
     function applyPreset(value: string) {
       setPreset(value);
       if (value === "Custom") return;
@@ -9354,6 +9363,10 @@
           selectedOutletIds.forEach((id) => params.append("outletIds", id));
         if (kind === "attendance" && employeeId)
           params.set("employeeId", employeeId);
+        if (kind === "attendance")
+          excludedAttendanceColumns.forEach((column) =>
+            params.append("excludeColumns", column),
+          );
         await downloadReport(
           `/api/reports/export?${params.toString()}`,
           format,
@@ -9594,6 +9607,46 @@
               </div>
             </label>
             <div className="toolbar">
+            {kind === "attendance" && (
+              <details className="report-column-picker">
+                <summary
+                  className="button button-secondary"
+                  aria-label="Choose attendance export columns"
+                >
+                  <SlidersHorizontal size={15} />
+                  Columns
+                </summary>
+                <div
+                  className="report-column-options"
+                  role="group"
+                  aria-label="Attendance export columns"
+                >
+                  {attendanceExportColumns.map((column) => {
+                    const included =
+                      !excludedAttendanceColumns.includes(column);
+                    return (
+                      <label
+                        key={column}
+                        className="report-outlet-option"
+                      >
+                        <input
+                          type="checkbox"
+                          checked={included}
+                          onChange={(event) =>
+                            setExcludedAttendanceColumns((current) =>
+                              event.target.checked
+                                ? current.filter((item) => item !== column)
+                                : [...new Set([...current, column])],
+                            )
+                          }
+                        />
+                        <span>{column}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </details>
+            )}
             <button
               className="button button-primary"
               aria-label="Export Excel workbook"

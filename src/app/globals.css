@@ -1109,7 +1109,7 @@ td strong {
 
 .report-panel {
     position: relative;
-    z-index: 2;
+    z-index: 3;
     overflow: visible;
     padding: 21px
 }
@@ -1249,6 +1249,56 @@ td strong {
     background: var(--surface);
     color: var(--text);
     box-shadow: 0 10px 24px rgb(0 0 0 / 14%)
+}
+
+.report-column-picker {
+    position: relative
+}
+
+.report-column-picker > summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    list-style: none
+}
+
+.report-column-picker > summary::-webkit-details-marker {
+    display: none
+}
+
+.report-column-picker[open] > summary {
+    border-color: var(--cherry);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--cherry) 10%, transparent)
+}
+
+.report-column-options {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 5px);
+    right: 0;
+    width: min(560px, calc(100vw - 32px));
+    max-height: min(60vh, 360px);
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+    padding: 7px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: 0 10px 24px rgb(0 0 0 / 14%)
+}
+
+.report-column-options .report-outlet-option {
+    min-width: 0;
+    white-space: normal
+}
+
+.report-column-options .report-outlet-option span {
+    white-space: normal;
+    overflow-wrap: anywhere
 }
 
 .report-outlet-option {
@@ -9667,6 +9717,7 @@ select option:disabled {
     --cream: light-dark(#EFE6DE, #1E0B0C);
     --cream-light: light-dark(#FAF6F1, #2A1214);
     --cream-dark: light-dark(#E0D3C6, #43221F);
+    --cream-dark2: light-dark(#e2deda, #542d29);
     --ink: light-dark(#1A1A1A, #F3E9E0);
     --muted: light-dark(#5F5752, #B9A296);
     --present: #00be20;
@@ -10895,8 +10946,10 @@ tbody tr:nth-child(even):hover,
 
 :root {
     --interactive-hover-bg: color-mix(in srgb, var(--text) 15%, var(--surface));
+    --interactive-hover-bg2: light-dark(#cb14170f, #ff000438);
+    --interactive-color2: light-dark(#777777, #d1d1d1);
     --interactive-hover-border: var(--border);
-    --sidebar-hover-bg: color-mix(in srgb, var(--on-cherry) 10%, transparent);
+    --sidebar-hover-bg:color-mix(in srgb, var(--on-cherry) 10%, transparent);
     --active-nav-hover-bg: color-mix(in srgb, var(--cherry) 10%, var(--on-cherry));
 }
 
@@ -10936,7 +10989,9 @@ a:not(.button):not(.nav-link):hover,
 input:not([type="checkbox"]):not([type="radio"]):not(:where(.search-field input, .attendance-search-field input, .about-search input)):hover:not(:focus-visible),
 select:hover:not(:focus-visible),
 textarea:hover:not(:focus-visible) {
-    background-color: var(--interactive-hover-bg) !important;
+    /* background-color: var(--interactive-hover-bg) !important; */
+    background-color: var(--interactive-hover-bg2) !important;
+    color: var(--interactive-color2) !important;
 }
 
 input:not([type="checkbox"]):not([type="radio"]):not(:where(.search-field input, .attendance-search-field input, .about-search input)):hover:not(:focus-visible),
@@ -12059,7 +12114,9 @@ select:hover:not(:focus-visible) {
     --paper: var(--cream);
     --surface: var(--cream-light);
     --surface-2: light-dark(#F4ECE3, #351A1C);
+    --surface-3: light-dark(#cacaca, #59272a);
     --border: var(--cream-dark);
+    --border2: var(--cream-dark2);
     --text: var(--ink);
     --text-muted: var(--muted);
     --accent: var(--cherry);
@@ -14427,7 +14484,7 @@ button, a, [role="button"], select, summary, label { touch-action: manipulation;
   min-height: 40px;
   gap: 12px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border2);
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
@@ -14464,7 +14521,7 @@ button, a, [role="button"], select, summary, label { touch-action: manipulation;
   -webkit-appearance: none;
   border: 1px solid var(--border);
   border-radius: 999px;
-  background: var(--surface-2) !important;
+  background: var(--surface-3) !important;
   cursor: pointer;
   transition: background-color 140ms ease, border-color 140ms ease;
 }
