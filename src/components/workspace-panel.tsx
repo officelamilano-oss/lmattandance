@@ -1354,13 +1354,16 @@
                     <div className="dashboard-kpi-foot">Salary permission required</div>
                   )}
                   {data.metrics?.projectedMonthEndBase != null && (
-                    <div className="dashboard-kpi-extra">Fixed salary · no deductions <strong>{currency(data.metrics.projectedMonthEndBase)}</strong></div>
+                    <div className="dashboard-kpi-extra">Gross salary <strong>{currency(data.metrics.projectedMonthEndBase)}</strong></div>
                   )}
                   {data.metrics?.approvedAdvancesPendingPayroll != null && (
-                    <div className="dashboard-kpi-extra">Approved advances <strong>{currency(data.metrics.approvedAdvancesPendingPayroll)}</strong></div>
+                    <div className="dashboard-kpi-extra">Advances <strong>{currency(data.metrics.approvedAdvancesPendingPayroll)}</strong></div>
                   )}
                   {data.metrics?.netPayable != null && (
-                    <div className="dashboard-kpi-extra">Net pay after advances &amp; deductions <strong>{currency(data.metrics.netPayable)}</strong></div>
+                    <>
+                      <div className="dashboard-kpi-extra">Loan deductions <strong>{currency(getDashboardLoanDeductions(data.metrics))}</strong></div>
+                      <div className="dashboard-kpi-extra">Net pay <strong>{currency(data.metrics.netPayable)}</strong></div>
+                    </>
                   )}
                 </article>
                 <article className="dashboard-kpi-card">
@@ -6836,9 +6839,7 @@
   }) {
     const net = metrics?.netPayable ?? 0;
     const hasGeneratedPayroll = (metrics?.payrollCount ?? 0) > 0;
-    const loanDeductions = hasGeneratedPayroll
-      ? (metrics?.recordedLoanDeductions ?? 0)
-      : (metrics?.liveLoanDeductions ?? 0);
+    const loanDeductions = getDashboardLoanDeductions(metrics);
     const periodStart = `${accrualDate.slice(0, 7)}-01`;
     return (
       <section className="panel dashboard-payroll-panel">
@@ -6855,10 +6856,10 @@
           ) : (
             <>
               <div className="dashboard-payroll-values">
-                <div><span>Fixed salary · no deductions</span><strong className="payroll-value-highlight">{metrics.projectedMonthEndBase == null ? "—" : currency(metrics.projectedMonthEndBase)}</strong></div>
-                <div><span>Approved advances</span><strong className="payroll-value-highlight">{metrics.approvedAdvancesPendingPayroll == null ? "—" : currency(metrics.approvedAdvancesPendingPayroll)}</strong><small>Approved this month</small></div>
-                <div><span>{hasGeneratedPayroll ? "Loan deductions in generated payroll" : "Scheduled loan deductions this month"}</span><strong className="payroll-value-highlight">{currency(loanDeductions)}</strong></div>
-                <div><span>Net payroll · all employees</span><strong className="payroll-value-net payroll-value-highlight">{currency(net)}</strong></div>
+              <div><span>Gross salary</span><strong className="payroll-value-highlight">{metrics.projectedMonthEndBase == null ? "—" : currency(metrics.projectedMonthEndBase)}</strong></div>
+              <div><span>Advances</span><strong className="payroll-value-highlight">{metrics.approvedAdvancesPendingPayroll == null ? "—" : currency(metrics.approvedAdvancesPendingPayroll)}</strong><small>Approved this month</small></div>
+              <div><span>Loan deductions</span><strong className="payroll-value-highlight">{currency(loanDeductions)}</strong><small>{hasGeneratedPayroll ? "In generated payroll" : "Scheduled this month"}</small></div>
+              <div><span>Net pay</span><strong className="payroll-value-net payroll-value-highlight">{currency(net)}</strong></div>
                 <div><span>Average net / active employee</span><strong className="payroll-value-highlight">{employeeCount ? currency(net / employeeCount) : currency(0)}</strong><small>Current month-to-date amount</small></div>
               </div>
               <p className="dashboard-payroll-note">
@@ -6869,6 +6870,14 @@
         </div>
       </section>
     );
+  }
+
+  function getDashboardLoanDeductions(
+    metrics?: WorkspaceData["metrics"],
+  ): number {
+    return (metrics?.payrollCount ?? 0) > 0
+      ? (metrics?.recordedLoanDeductions ?? 0)
+      : (metrics?.liveLoanDeductions ?? 0);
   }
 
   function DashboardSuggestions({
