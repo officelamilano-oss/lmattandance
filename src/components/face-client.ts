@@ -1,15 +1,59 @@
 "use client";
 
 type FaceApi = typeof import("@vladmandic/face-api");
+type FaceApiTfWithBackend = FaceApi["tf"] & {
+  setBackend(backend: "webgl" | "cpu"): Promise<boolean>;
+  ready(): Promise<void>;
+};
 
 export class FaceScanError extends Error {}
 
 let faceApiPromise: Promise<FaceApi> | null = null;
 
+function supportsBackendInitialization(
+  tf: FaceApi["tf"],
+): tf is FaceApiTfWithBackend {
+  return (
+    "setBackend" in tf &&
+    typeof tf.setBackend === "function" &&
+    "ready" in tf &&
+    typeof tf.ready === "function"
+  );
+}
+
+async function initializeFaceBackend(faceApi: FaceApi) {
+  const tf = faceApi.tf;
+  if (!supportsBackendInitialization(tf))
+    throw new Error("TensorFlow.js backend initialization is unavailable.");
+
+  let webglError: unknown;
+  try {
+    const webglReady = await tf.setBackend("webgl");
+    if (webglReady) {
+      await tf.ready();
+      return;
+    }
+  } catch (error) {
+    webglError = error;
+  }
+
+  console.warn(
+    "Face recognition WebGL backend unavailable; falling back to CPU.",
+    webglError ?? "WebGL backend could not activate.",
+  );
+  const cpuReady = await tf.setBackend("cpu");
+  if (!cpuReady)
+    throw new Error(
+      "Unable to initialize a TensorFlow.js backend for face recognition.",
+    );
+  await tf.ready();
+}
+
 async function loadFaceApi() {
   if (!faceApiPromise) {
     faceApiPromise = import("@vladmandic/face-api")
       .then(async (faceApi) => {
+        await initializeFaceBackend(faceApi);
         await Promise.all([
           faceApi.nets.tinyFaceDetector.loadFromUri("/face-models"),
           faceApi.nets.faceLandmark68Net.loadFromUri("/face-models"),
