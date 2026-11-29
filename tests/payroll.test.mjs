@@ -955,4 +955,8 @@ test("uniform report columns follow configured items and include items found in 
       { key: "belt", label: "Belt" },
     ],
   );
+  assert.deepEqual(
+    getUniformReportItems([{ key: "shirt", label: "Shirt" }]),
+    [{ key: "shirt", label: "La Milano T-Shirt" }],
+  );
 });

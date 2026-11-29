@@ -9,13 +9,13 @@
     Fragment,
     type FormEvent,
     type ReactNode,
-    type CSSProperties,
   } from "react";
   import Link from "next/link";
   import Image from "next/image";
   import dynamic from "next/dynamic";
   import { createPortal } from "react-dom";
   import { RoundedSelect } from "@/components/rounded-select";
+  import { SearchableMultiPicker } from "@/components/searchable-multi-picker";
   import {
     ArrowUpRight,
     Bell,
@@ -125,6 +125,7 @@
     ATTENDANCE_CORRECTED: "Attendance corrected",
     ATTENDANCE_PUNCHED_IN: "Attendance check-in",
     ATTENDANCE_PUNCHED_OUT: "Attendance check-out",
+    FACE_ATTENDANCE_LOG_DELETED: "Face attendance log deleted",
     USER_PROVISIONED: "User added",
     USER_ACCESS_UPDATED: "User access updated",
     USER_PASSWORD_RESET: "User password reset",
@@ -197,37 +198,6 @@
     if (typeof value === "number") return value.toLocaleString();
     if (typeof value === "string") return value;
     return JSON.stringify(value);
-  }
-
-  function getOutletPickerPosition(
-    trigger: HTMLButtonElement,
-    optionCount: number,
-  ): CSSProperties {
-    const rect = trigger.getBoundingClientRect();
-    const width = Math.min(
-      Math.max(rect.width, 280),
-      window.innerWidth - 24,
-    );
-    const left = Math.max(
-      12,
-      Math.min(rect.left, window.innerWidth - width - 12),
-    );
-    const desiredHeight = Math.min(270, Math.max(80, (optionCount + 1) * 44));
-    const belowSpace = Math.max(0, window.innerHeight - rect.bottom - 12);
-    const aboveSpace = Math.max(0, rect.top - 12);
-    const openAbove =
-      belowSpace < Math.min(desiredHeight, 160) && aboveSpace > belowSpace;
-    const maxHeight = Math.max(
-      1,
-      Math.min(desiredHeight, openAbove ? aboveSpace : belowSpace),
-    );
-    return {
-      position: "fixed",
-      top: `${openAbove ? Math.max(12, rect.top - maxHeight - 5) : rect.bottom + 5}px`,
-      left: `${left}px`,
-      width: `${width}px`,
-      maxHeight: `${maxHeight}px`,
-    };
   }
 
   const RechartsLoading = () => (
@@ -980,10 +950,14 @@
       filters: {
         from: string;
         to: string;
-        outletId: string;
+        outletIds: string[] | null;
         employeeId: string;
       },
     ) {
+      if (filters.outletIds?.length === 0) {
+        setError("Select at least one outlet to export.");
+        return;
+      }
       setDashboardExportBusy(format);
       setError("");
       try {
@@ -993,7 +967,8 @@
           to: filters.to,
           format,
         });
-        if (filters.outletId) params.set("outletId", filters.outletId);
+        if (filters.outletIds !== null)
+          filters.outletIds.forEach((id) => params.append("outletIds", id));
         if (filters.employeeId) params.set("employeeId", filters.employeeId);
         await downloadReport(
           `/api/reports/export?${params.toString()}`,
@@ -3405,7 +3380,7 @@
                 <Field
                   label="Given by"
                   name="givenBy"
-                  defaultValue="Head office"
+                  defaultValue={user.role === "MAIN_ADMIN" ? "Head office" : ""}
                   required
                 />
                 <Field
@@ -8759,7 +8734,7 @@
       filters: {
         from: string;
         to: string;
-        outletId: string;
+        outletIds: string[] | null;
         employeeId: string;
       },
     ) => void;
@@ -8770,20 +8745,26 @@
       globalFrom !== undefined && globalTo !== undefined;
     const [localFrom, setLocalFrom] = useState(globalFrom ?? "");
     const [localTo, setLocalTo] = useState(globalTo ?? "");
-    const [localOutletId, setLocalOutletId] = useState(
-      globalOutletId ?? "",
+    const [outletSelection, setOutletSelection] = useState<string[] | null>(
+      globalOutletId ? [globalOutletId] : null,
     );
     const [localEmployeeId, setLocalEmployeeId] = useState("");
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
+    const selectedOutletIds =
+      outletSelection ?? outlets.map((outlet) => outlet._id);
+    const allOutletsSelected = outletSelection === null;
     const report = useEmployeeAttendanceReport({
-        enabled: hasLocalFilters,
-        from: localFrom,
-        to: localTo,
-        outletId: localOutletId,
-        employeeId: localEmployeeId,
-      });
-    const rows = providedRows ?? report.rows;
+      enabled: hasLocalFilters && selectedOutletIds.length > 0,
+      from: localFrom,
+      to: localTo,
+      outletId: selectedOutletIds.length === 1 ? selectedOutletIds[0] : "",
+      outletIds: outletSelection,
+      employeeId: localEmployeeId,
+    });
+    const rows =
+      providedRows ??
+      (selectedOutletIds.length > 0 ? report.rows : []);
     const employees = report.employees;
     const uniformItems = providedUniformItems ?? report.uniformItems;
     const isFetching =
@@ -8806,22 +8787,34 @@
           </div>
           {hasLocalFilters && (
           <div className="toolbar dashboard-report-toolbar">
-            <RoundedSelect
-              aria-label="Attendance report outlet"
-              value={localOutletId}
-              onChange={(event) => {
+            <SearchableMultiPicker
+              label="Outlet"
+              allLabel="All outlets"
+              options={outlets.map((outlet) => ({
+                id: outlet._id,
+                label: `${outlet.code} · ${outlet.name}`,
+              }))}
+              selected={selectedOutletIds}
+              allSelected={allOutletsSelected}
+              onToggleAll={() => {
                 setPage(1);
-                setLocalOutletId(event.target.value);
+                setOutletSelection((current) => (current === null ? [] : null));
                 setLocalEmployeeId("");
               }}
-            >
-              <option value="">All outlets</option>
-              {outlets.map((outlet) => (
-                <option key={outlet._id} value={outlet._id}>
-                  {outlet.code} · {outlet.name}
-                </option>
-              ))}
-            </RoundedSelect>
+              onToggle={(id) => {
+                setPage(1);
+                setOutletSelection((current) => {
+                  const selected =
+                    current ?? outlets.map((outlet) => outlet._id);
+                  const next = selected.includes(id)
+                    ? selected.filter((outletId) => outletId !== id)
+                    : [...selected, id];
+                  return next.length === outlets.length ? null : next;
+                });
+                setLocalEmployeeId("");
+              }}
+              className="dashboard-report-outlet-picker"
+            />
             <RoundedSelect
               aria-label="Attendance report employee"
               value={localEmployeeId}
@@ -8834,7 +8827,8 @@
               {employees
                 .filter(
                   (employee) =>
-                    !localOutletId || employee.outletId === localOutletId,
+                    allOutletsSelected ||
+                    selectedOutletIds.includes(employee.outletId),
                 )
                 .map((employee) => (
                   <option key={employee.id} value={employee.id}>
@@ -8871,13 +8865,14 @@
                   disabled={
                     exportBusy !== null ||
                     localFrom > localTo ||
+                    selectedOutletIds.length === 0 ||
                     isFetching
                   }
                   onClick={() =>
                     onExport("xlsx", {
                       from: localFrom,
                       to: localTo,
-                      outletId: localOutletId,
+                      outletIds: outletSelection,
                       employeeId: localEmployeeId,
                     })
                   }
@@ -8896,13 +8891,14 @@
                   disabled={
                     exportBusy !== null ||
                     localFrom > localTo ||
+                    selectedOutletIds.length === 0 ||
                     isFetching
                   }
                   onClick={() =>
                     onExport("csv", {
                       from: localFrom,
                       to: localTo,
-                      outletId: localOutletId,
+                      outletIds: outletSelection,
                       employeeId: localEmployeeId,
                     })
                   }
@@ -8920,6 +8916,11 @@
           )}
         </div>
         <div className="dashboard-report-table-region" aria-busy={isFetching}>
+          {hasLocalFilters && selectedOutletIds.length === 0 && (
+            <p className="sub-cell" role="status">
+              Select at least one outlet to view or export attendance.
+            </p>
+          )}
           <div className="table-wrap">
             <table className="dashboard-employee-attendance">
             <thead>
@@ -9244,11 +9245,6 @@
     enabled: boolean;
   }) {
     const [kind, setKind] = useState("attendance");
-    const outletPickerRef = useRef<HTMLButtonElement>(null);
-    const outletOptionsRef = useRef<HTMLDivElement>(null);
-    const [outletPickerOpen, setOutletPickerOpen] = useState(false);
-    const [outletPickerPosition, setOutletPickerPosition] =
-      useState<CSSProperties>();
     const [outletSelection, setOutletSelection] = useState<string[] | null>(
       null,
     );
@@ -9257,18 +9253,6 @@
     const selectedOutletId =
       selectedOutletIds.length === 1 ? selectedOutletIds[0] : "";
     const allOutletsSelected = outletSelection === null;
-    const outletFilterLabel = allOutletsSelected
-      ? "All accessible outlets"
-      : selectedOutletIds.length === 0
-        ? "Select outlets"
-        : selectedOutletIds.length === 1
-          ? (() => {
-              const outlet = outlets.find(
-                (item) => item._id === selectedOutletIds[0],
-              );
-              return outlet ? `${outlet.code} · ${outlet.name}` : "1 outlet selected";
-            })()
-          : `${selectedOutletIds.length} outlets selected`;
     const today = new Intl.DateTimeFormat("en-CA", {
       timeZone: "Asia/Kolkata",
     }).format(new Date());
@@ -9291,40 +9275,6 @@
       !parseReportDate(fromInput) || !parseReportDate(toInput)
         ? "Enter dates in DD/MM/YYYY format."
         : "";
-    useEffect(() => {
-      if (!outletPickerOpen) return;
-      function updatePosition() {
-        const trigger = outletPickerRef.current;
-        if (trigger)
-          setOutletPickerPosition(
-            getOutletPickerPosition(trigger, outlets.length + 1),
-          );
-      }
-      function closeOutletPicker(event: PointerEvent) {
-        if (
-          event.target instanceof Node &&
-          !outletPickerRef.current?.contains(event.target) &&
-          !outletOptionsRef.current?.contains(event.target)
-        )
-          setOutletPickerOpen(false);
-      }
-
-      function handleEscape(event: KeyboardEvent) {
-        if (event.key === "Escape") setOutletPickerOpen(false);
-      }
-
-      updatePosition();
-      document.addEventListener("pointerdown", closeOutletPicker);
-      document.addEventListener("keydown", handleEscape);
-      window.addEventListener("resize", updatePosition);
-      window.addEventListener("scroll", updatePosition, true);
-      return () => {
-        document.removeEventListener("pointerdown", closeOutletPicker);
-        document.removeEventListener("keydown", handleEscape);
-        window.removeEventListener("resize", updatePosition);
-        window.removeEventListener("scroll", updatePosition, true);
-      };
-    }, [outletPickerOpen, outlets.length]);
     const employeeReport = useEmployeeAttendanceReport({
       enabled:
         enabled && kind === "attendance" && selectedOutletIds.length > 0,
@@ -9444,90 +9394,32 @@
                 <option value="audit">Audit log</option>
               </RoundedSelect>
             </label>
-            <div className="field report-outlet-filter">
-              <span>Outlet</span>
-              <div
-                className={`report-outlet-picker${outletPickerOpen ? " report-outlet-picker-open" : ""}`}
-              >
-                <button
-                  ref={outletPickerRef}
-                  type="button"
-                  className="report-outlet-trigger"
-                  aria-expanded={outletPickerOpen}
-                  aria-controls="report-outlet-options"
-                  onClick={() => {
-                    if (outletPickerOpen) {
-                      setOutletPickerOpen(false);
-                      return;
-                    }
-                    const trigger = outletPickerRef.current;
-                    if (!trigger) return;
-                    setOutletPickerPosition(getOutletPickerPosition(trigger, outlets.length + 1));
-                    setOutletPickerOpen(true);
-                  }}
-                >
-                  <span>{outletFilterLabel}</span>
-                  <ChevronDown size={16} aria-hidden="true" />
-                </button>
-                {outletPickerOpen &&
-                  outletPickerPosition &&
-                  createPortal(
-                    <div
-                      ref={outletOptionsRef}
-                      id="report-outlet-options"
-                      className="report-outlet-options"
-                      role="group"
-                      aria-label="Accessible outlets"
-                      style={outletPickerPosition}
-                    >
-                      <label className="report-outlet-option">
-                        <input
-                          type="checkbox"
-                          checked={allOutletsSelected}
-                          onChange={(event) => {
-                            setOutletSelection(event.target.checked ? null : []);
-                            setEmployeeId("");
-                          }}
-                        />
-                        <span>All accessible outlets</span>
-                      </label>
-                      {outlets.map((outlet) => {
-                        const checked =
-                          allOutletsSelected ||
-                          selectedOutletIds.includes(outlet._id);
-                        return (
-                          <label
-                            key={outlet._id}
-                            className="report-outlet-option"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={(event) => {
-                                setOutletSelection((current) => {
-                                  const selected =
-                                    current ?? outlets.map((item) => item._id);
-                                  const next = event.target.checked
-                                    ? [...new Set([...selected, outlet._id])]
-                                    : selected.filter((id) => id !== outlet._id);
-                                  return next.length === outlets.length
-                                    ? null
-                                    : next;
-                                });
-                                setEmployeeId("");
-                              }}
-                            />
-                            <span>
-                              {outlet.code} · {outlet.name}
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>,
-                    document.body,
-                  )}
-              </div>
-            </div>
+            <SearchableMultiPicker
+              label="Outlet"
+              allLabel="All accessible outlets"
+              options={outlets.map((outlet) => ({
+                id: outlet._id,
+                label: `${outlet.code} · ${outlet.name}`,
+              }))}
+              selected={selectedOutletIds}
+              allSelected={allOutletsSelected}
+              onToggleAll={() => {
+                setOutletSelection((current) => (current === null ? [] : null));
+                setEmployeeId("");
+              }}
+              onToggle={(id) => {
+                setOutletSelection((current) => {
+                  const selected =
+                    current ?? outlets.map((outlet) => outlet._id);
+                  const next = selected.includes(id)
+                    ? selected.filter((outletId) => outletId !== id)
+                    : [...selected, id];
+                  return next.length === outlets.length ? null : next;
+                });
+                setEmployeeId("");
+              }}
+              className="field report-outlet-filter"
+            />
             {kind === "attendance" && (
               <label className="field">
                 <span>Employee</span>

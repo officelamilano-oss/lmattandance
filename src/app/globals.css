@@ -1153,6 +1153,158 @@ td strong {
     position: relative
 }
 
+.searchable-multi-picker {
+    position: relative;
+    min-width: 0
+}
+
+.searchable-multi-picker > details {
+    position: relative
+}
+
+.searchable-multi-label {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600
+}
+
+.searchable-multi-trigger {
+    min-height: 42px;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 11px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--input-bg);
+    color: var(--text);
+    cursor: pointer;
+    list-style: none
+}
+
+.searchable-multi-trigger::-webkit-details-marker {
+    display: none
+}
+
+.searchable-multi-trigger strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.searchable-multi-picker details[open] > .searchable-multi-trigger {
+    border-color: var(--cherry);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--cherry) 10%, transparent)
+}
+
+.searchable-multi-menu {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 5px);
+    left: 0;
+    width: min(320px, calc(100vw - 32px));
+    max-height: min(350px, 60vh);
+    overflow-y: auto;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow)
+}
+
+.searchable-multi-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--input-bg);
+    color: var(--muted)
+}
+
+.searchable-multi-search input,
+.searchable-multi-search input:hover,
+.searchable-multi-search input:focus {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0 !important;
+    outline: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--text);
+    font-size: 13px
+}
+
+.searchable-multi-option {
+    min-height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    color: var(--text);
+    font-size: 12px;
+    cursor: pointer
+}
+
+.searchable-multi-option input {
+    width: 16px;
+    height: 16px;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: 0 !important;
+    border: 1px solid var(--border) !important;
+    border-radius: 4px !important;
+    background: var(--input-bg) !important;
+    accent-color: var(--red)
+}
+
+.searchable-multi-option span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.searchable-multi-select-all {
+    margin-top: 5px;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0
+}
+
+.searchable-multi-options {
+    max-height: 230px;
+    overflow-y: auto
+}
+
+.searchable-multi-empty {
+    display: block;
+    padding: 9px 8px;
+    color: var(--muted);
+    font-size: 12px
+}
+
+.dashboard-report-toolbar .dashboard-report-outlet-picker {
+    min-width: 180px
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .searchable-multi-option:hover {
+        background: var(--surface-2)
+    }
+}
+
 .report-advance-details {
     display: block;
     max-width: 260px;
@@ -3000,6 +3152,11 @@ td strong {
         flex: 1;
         min-width: 130px
     }
+
+    .dashboard-report-toolbar .dashboard-report-outlet-picker {
+        flex: 1;
+        min-width: 130px
+    }
 }
 
 .dashboard-refreshing .dashboard-kpi-grid,
@@ -3157,17 +3314,34 @@ td strong {
 
 .toast-notice {
     position: fixed;
-    top: 77px;
+    top: 94px;
     right: 24px;
     z-index: 2000;
     width: min(420px, calc(100vw - 32px));
     margin: 0;
-    box-shadow: 0 12px 32px color-mix(in srgb, var(--ink) 18%, transparent);
+    box-shadow: none;
     animation: toast-in .18s ease-out
 }
 
 .toast-notice span {
     line-height: 1.45
+}
+
+.toast-notice-dismiss {
+    display: grid;
+    flex: 0 0 auto;
+    place-items: center;
+    margin-left: auto;
+    padding: 3px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer
+}
+
+.toast-notice-dismiss:hover {
+    background: color-mix(in srgb, currentColor 10%, transparent)
 }
 
 @keyframes toast-in {
@@ -3183,7 +3357,7 @@ td strong {
 
 @media(max-width:760px) {
     .toast-notice {
-        top: 75px;
+        top: 82px;
         right: 12px
     }
 }
@@ -8065,23 +8239,6 @@ select option:disabled {
     }
 }
 
-@media (min-width: 761px) {
-    .advance-modal-backdrop,
-    .access-modal-backdrop,
-    .employee-modal-backdrop {
-        padding-left: calc(20px + 282px);
-        padding-right: 20px;
-    }
-}
-
-@media (min-width: 761px) and (max-width: 1100px) {
-    .advance-modal-backdrop,
-    .access-modal-backdrop,
-    .employee-modal-backdrop {
-        padding-left: calc(20px + 250px);
-    }
-}
-
 @media (max-width: 760px) {
     .advance-modal-backdrop,
     .access-modal-backdrop,
@@ -8108,8 +8265,6 @@ select option:disabled {
     place-items: center;
     padding: 18px;
     background: color-mix(in srgb, var(--ink) 55%, transparent);
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
 }
 
 .terms-modal {
@@ -8964,6 +9119,7 @@ select option:disabled {
     .uniform-deductions-page .uniform-action-column,
     .uniform-deductions-page .uniform-pagination,
     .uniform-deductions-page .notice,
+    .toast-notice,
     .salary-slip-toolbar {
         display: none !important;
     }
@@ -9547,7 +9703,6 @@ select option:disabled {
     place-items: center;
     padding: 24px;
     background: color-mix(in srgb, var(--ink) 68%, transparent);
-    backdrop-filter: blur(5px);
 }
 
 .employee-document-preview {
@@ -10678,6 +10833,29 @@ tbody tr:nth-child(even):hover,
     border-color: var(--pill-half-border) !important;
     color: var(--pill-half-text) !important;
     box-shadow: 0 0 10px var(--glow-half);
+}
+
+:root .toast-notice {
+    border-radius: 12px !important;
+    box-shadow: none !important;
+}
+
+:root .toast-notice[data-type="error"] {
+    background: light-dark(#FEE2E2, #4A1D24) !important;
+    border-color: light-dark(#DC2626, #F87171) !important;
+    color: light-dark(#991B1B, #FECACA) !important;
+}
+
+:root .toast-notice[data-type="success"] {
+    background: light-dark(#DCFCE7, #163B2A) !important;
+    border-color: light-dark(#16A34A, #4ADE80) !important;
+    color: light-dark(#166534, #A7F3D0) !important;
+}
+
+:root .toast-notice[data-type="warning"] {
+    background: light-dark(#FEF3C7, #422E0A) !important;
+    border-color: light-dark(#D97706, #FACC15) !important;
+    color: light-dark(#78350F, #FDE68A) !important;
 }
 
 .badge-blue,
@@ -14823,4 +15001,32 @@ body:has(.mobile-scrim) {
   .vc-rowedit {
     grid-template-columns: minmax(0, 1fr) 28px;
   }
-}       
+}
+
+.uniform-deductions-page .uniform-selectors {
+  padding-top: 12px;
+}
+
+.uniform-deductions-page .uniform-fixed-outlet > div {
+  display: flex;
+  min-height: 46px;
+  align-items: center;
+  padding: 0 12px;
+  border: 1px solid var(--soft-ui-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.uniform-deductions-page .uniform-employee-search .search-field,
+.uniform-deductions-page .uniform-employee-search .search-field:hover {
+  border: 1px solid var(--soft-ui-border) !important;
+}
+
+.uniform-deductions-page .uniform-employee-search .search-field:focus-within {
+  border-color: var(--cherry) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px
+    color-mix(in srgb, var(--cherry) 14%, transparent) !important;
+}

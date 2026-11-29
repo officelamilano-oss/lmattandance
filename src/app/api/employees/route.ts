@@ -287,8 +287,12 @@ export async function POST(request: Request) {
     if (
       hasShiftFields &&
       !actor.permissions.includes("employees.shift.manage")
-    )
-      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+    ) {
+      return NextResponse.json(
+        { error: "You do not have permission to manage employee shift settings." },
+        { status: 403 },
+      );
+    }
     const shiftSchedule = hasShiftFields
       ? employeeShiftSchema.parse(payload)
       : undefined;

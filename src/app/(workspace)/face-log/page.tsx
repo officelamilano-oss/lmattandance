@@ -20,6 +20,11 @@ async function AuthorizedFaceAttendanceLogPage() {
         (actor.role === "CO_ADMIN" &&
           actor.permissions.includes("employees.update"))
       }
+      canDelete={
+        actor.role === "MAIN_ADMIN" ||
+        (actor.role === "CO_ADMIN" &&
+          actor.permissions.includes("employees.update"))
+      }
     />
   );
 }

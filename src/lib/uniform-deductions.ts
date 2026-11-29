@@ -7,16 +7,23 @@ export const UNIFORM_ITEMS = [
   "pant",
   "shoes",
   "cap",
-  "costume",
 ] as const satisfies readonly UniformItemKey[];
 
 export const UNIFORM_ITEM_LABELS: Record<UniformItemKey, string> = {
-  shirt: "Shirt",
-  pant: "Pant",
-  shoes: "Shoes",
-  cap: "Cap",
+  shirt: "La Milano T-Shirt",
+  pant: "La Milano Pant",
+  shoes: "La Milano Shoes",
+  cap: "La Milano Cap",
   costume: "Costume",
 };
+
+const PREVIOUS_UNIFORM_ITEM_LABELS = new Map<string, string>([
+  ["shirt", "Shirt"],
+  ["pant", "Pant"],
+  ["shoes", "Shoes"],
+  ["cap", "Cap"],
+  ["costume", "Costume"],
+]);
 
 export type UniformReportItem = { key: string; label: string };
 
@@ -25,7 +32,10 @@ export function getUniformReportItems(
   usedItems: string[] = [],
 ): UniformReportItem[] {
   const labels = new Map<string, string>(Object.entries(UNIFORM_ITEM_LABELS));
-  for (const item of configuredItems) labels.set(item.key, item.label);
+  for (const item of configuredItems) {
+    if (item.label !== PREVIOUS_UNIFORM_ITEM_LABELS.get(item.key))
+      labels.set(item.key, item.label);
+  }
   const keys = configuredItems.length
     ? configuredItems.map((item) => item.key)
     : [...UNIFORM_ITEMS];

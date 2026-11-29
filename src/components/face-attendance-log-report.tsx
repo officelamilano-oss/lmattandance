@@ -16,9 +16,11 @@ import {
   Pencil,
   Printer,
   Search,
+  Trash2,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { AutoDismissNotice } from "@/components/auto-dismiss-notice";
 import { formatFaceAttendanceDuration } from "@/lib/face-attendance-report";
 
 type OutletOption = { id: string; code: string; name: string };
@@ -194,8 +196,10 @@ function formatRequestError(payload: unknown, fallback: string) {
 
 export function FaceAttendanceLogReport({
   canEditClockOut,
+  canDelete,
 }: {
   canEditClockOut: boolean;
+  canDelete: boolean;
 }) {
   const today = useMemo(() => localDate(), []);
   const [preset, setPreset] = useState<DatePreset>("Today");
@@ -236,6 +240,7 @@ export function FaceAttendanceLogReport({
   const [clockOutInput, setClockOutInput] = useState("");
   const [editReason, setEditReason] = useState("");
   const [editBusy, setEditBusy] = useState(false);
+  const [deletingId, setDeletingId] = useState("");
   const [notice, setNotice] = useState("");
 
   const visibleEmployees = useMemo(
@@ -531,6 +536,41 @@ export function FaceAttendanceLogReport({
     }
   }
 
+  async function deleteLog(row: LogRow) {
+    if (
+      !window.confirm(
+        `Delete the face attendance entry for ${row.employeeName}? This cannot be undone.`,
+      )
+    )
+      return;
+    setDeletingId(row._id);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(
+        `/api/face-attendance-logs/${encodeURIComponent(row._id)}`,
+        { method: "DELETE" },
+      );
+      const payload = await response.json();
+      if (!response.ok)
+        throw new Error(
+          formatRequestError(payload, "Unable to delete the face log entry."),
+        );
+      setNotice("Face attendance entry deleted. Other entries are unchanged.");
+      const nextTotalPages = Math.max(1, Math.ceil((total - 1) / pageSize));
+      if (page > nextTotalPages) setPage(nextTotalPages);
+      else setRefreshKey((key) => key + 1);
+    } catch (caught) {
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Unable to delete the face log entry.",
+      );
+    } finally {
+      setDeletingId("");
+    }
+  }
+
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const isSummary = view === "summary";
 
@@ -659,10 +699,11 @@ export function FaceAttendanceLogReport({
       </div>
 
       {(error || notice) && (
-        <div className={error ? "face-log-notice is-error" : "face-log-notice"} role={error ? "alert" : "status"}>
-          <span>{error || notice}</span>
-          <button aria-label="Dismiss message" onClick={() => { setError(""); setNotice(""); }}><X size={15} /></button>
-        </div>
+        <AutoDismissNotice
+          key={error ? `error:${error}` : `success:${notice}`}
+          message={error || notice}
+          variant={error ? "error" : "success"}
+        />
       )}
 
       <section className="panel face-log-table-panel">
@@ -718,6 +759,7 @@ export function FaceAttendanceLogReport({
                       };
                       return <SortableHeader key={key} label={label} field={fields[key]} sort={sort} direction={direction} onSort={updateSort} />;
                     })}
+                    {canDelete && <th>Action</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -760,6 +802,24 @@ export function FaceAttendanceLogReport({
                               Edited {formatTimestamp(row.editedAt)} · {row.editor?.name ?? "Administrator"}
                             </small>
                           )}
+                        </td>
+                      )}
+                      {canDelete && (
+                        <td>
+                          <button
+                            className="button button-danger button-small"
+                            type="button"
+                            aria-label={`Delete face attendance entry for ${row.employeeName}`}
+                            disabled={loading || Boolean(deletingId)}
+                            onClick={() => void deleteLog(row)}
+                          >
+                            {deletingId === row._id ? (
+                              <LoaderCircle className="spin" size={14} />
+                            ) : (
+                              <Trash2 size={14} />
+                            )}
+                            Delete
+                          </button>
                         </td>
                       )}
                     </tr>

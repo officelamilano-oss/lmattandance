@@ -636,9 +636,13 @@ export function EmployeeCreatePanel({
       aadhaarNumber: nullableString(values.get("aadhaarNumber")),
       drivingLicenceNumber: nullableString(values.get("drivingLicenceNumber")),
     };
-    const shiftDurationHours = nullableString(values.get("shiftDurationHours"));
-    if (shiftDurationHours)
-      body.shiftDurationHours = Number(shiftDurationHours);
+    if (canManageShift) {
+      const shiftDurationHours = nullableString(
+        values.get("shiftDurationHours"),
+      );
+      if (shiftDurationHours)
+        body.shiftDurationHours = Number(shiftDurationHours);
+    }
     if (!isOutletUser) {
       Object.assign(body, {
         dateOfBirth: nullableString(values.get("dateOfBirth")),
@@ -1339,20 +1343,20 @@ export function EmployeeCreatePanel({
                     <option value="PART_TIME">Part-time</option>
                   </RoundedSelect>
                 </label>
-                <label className="field">
-                  <span>Ye employee kitne ghante ki job karta hai</span>
-                  <input
-                    name="shiftDurationHours"
-                    type="number"
-                    min="0.5"
-                    max="24"
-                    step="0.5"
-                    placeholder="Optional, e.g. 8"
-                    defaultValue={pendingFormValue("shiftDurationHours")}
-                  />
-                </label>
                 {canManageShift && (
                   <>
+                    <label className="field">
+                      <span>Ye employee kitne ghante ki job karta hai</span>
+                      <input
+                        name="shiftDurationHours"
+                        type="number"
+                        min="0.5"
+                        max="24"
+                        step="0.5"
+                        placeholder="Optional, e.g. 8"
+                        defaultValue={pendingFormValue("shiftDurationHours")}
+                      />
+                    </label>
                     <label className="field">
                       <span>Shift start (optional)</span>
                       <input

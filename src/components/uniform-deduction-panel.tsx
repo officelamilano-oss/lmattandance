@@ -1,8 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Download, LoaderCircle, Printer, Search, Trash2, X } from "lucide-react";
 import { RoundedSelect } from "@/components/rounded-select";
+import { AutoDismissNotice } from "@/components/auto-dismiss-notice";
 import { UNIFORM_ITEMS, UNIFORM_ITEM_LABELS } from "@/lib/uniform-deductions";
 import type { UniformDeductionStatus, UniformItemKey } from "@/lib/models";
 import { clientRequestCache } from "@/lib/client-request-cache";
@@ -81,6 +89,7 @@ export function UniformDeductionPanel({
   const [reportEmployeeQuery, setReportEmployeeQuery] = useState("");
   const [reportEmployees, setReportEmployees] = useState<EmployeeOption[]>([]);
   const [employeePickerOpen, setEmployeePickerOpen] = useState(false);
+  const employeeSearchRef = useRef<HTMLLabelElement>(null);
   const [draft, setDraft] = useState(emptyDraft);
   const [rows, setRows] = useState<DeductionRow[]>([]);
   const [printRows, setPrintRows] = useState<DeductionRow[] | null>(null);
@@ -104,6 +113,19 @@ export function UniformDeductionPanel({
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [editRow]);
+
+  useEffect(() => {
+    if (!employeePickerOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !employeeSearchRef.current?.contains(event.target)
+      )
+        setEmployeePickerOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => document.removeEventListener("pointerdown", closeOnOutsideClick);
+  }, [employeePickerOpen]);
 
   const loadRows = useCallback(async (signal?: AbortSignal) => {
     try {
@@ -145,7 +167,13 @@ export function UniformDeductionPanel({
       120_000,
       fetchOutletList,
     )
-      .then(setOutlets)
+      .then((loadedOutlets) => {
+        setOutlets(loadedOutlets);
+        if (loadedOutlets.length === 1) {
+          setOutletId(loadedOutlets[0]._id);
+          setReportOutletId(loadedOutlets[0]._id);
+        }
+      })
       .catch((caught: unknown) => {
         setOutlets([]);
         setError(
@@ -445,8 +473,12 @@ export function UniformDeductionPanel({
         </div>
       </header>
 
-      {error && <div className="notice notice-error" role="alert">{error}</div>}
-      {success && <div className="notice notice-success" role="status">{success}</div>}
+      {error && (
+        <AutoDismissNotice key={`error:${error}`} message={error} variant="error" />
+      )}
+      {success && (
+        <AutoDismissNotice key={`success:${success}`} message={success} variant="success" />
+      )}
 
       <section className="panel uniform-entry-panel">
         <div className="panel-heading">
@@ -457,25 +489,35 @@ export function UniformDeductionPanel({
         </div>
         <form onSubmit={(event) => void save(event)}>
           <div className="uniform-selectors">
-            <label className="field">
-              <span>Outlet</span>
-              <RoundedSelect
-                value={outletId}
-                onChange={(event) => {
-                  setOutletId(event.target.value);
-                  setEmployeeId("");
-                  setEmployeeQuery("");
-                }}
-              >
-                <option value="">Select outlet</option>
-                {(outlets ?? []).map((outlet) => (
-                  <option key={outlet._id} value={outlet._id}>
-                    {outlet.code} · {outlet.name}
-                  </option>
-                ))}
-              </RoundedSelect>
-            </label>
-            <label className="field uniform-employee-search">
+            {outlets.length === 1 ? (
+              <div className="field uniform-fixed-outlet">
+                <span>Outlet</span>
+                <div>{outlets[0].code} · {outlets[0].name}</div>
+              </div>
+            ) : (
+              <label className="field">
+                <span>Outlet</span>
+                <RoundedSelect
+                  value={outletId}
+                  onChange={(event) => {
+                    setOutletId(event.target.value);
+                    setEmployeeId("");
+                    setEmployeeQuery("");
+                  }}
+                >
+                  <option value="">Select outlet</option>
+                  {(outlets ?? []).map((outlet) => (
+                    <option key={outlet._id} value={outlet._id}>
+                      {outlet.code} · {outlet.name}
+                    </option>
+                  ))}
+                </RoundedSelect>
+              </label>
+            )}
+            <label
+              className="field uniform-employee-search"
+              ref={employeeSearchRef}
+            >
               <span>Search employee by name, ID, or mobile</span>
               <div className="search-field">
                 <Search size={16} />
@@ -592,24 +634,31 @@ export function UniformDeductionPanel({
           </div>
         </div>
         <div className="uniform-filters">
-          <label className="field">
-            <span>Outlet</span>
-            <RoundedSelect
-              value={reportOutletId}
-              onChange={(event) => {
-                setPage(1);
-                setReportOutletId(event.target.value);
-                setReportEmployeeId("");
-              }}
-            >
-              <option value="">All accessible outlets</option>
-              {(outlets ?? []).map((outlet) => (
-                <option key={outlet._id} value={outlet._id}>
-                  {outlet.code} · {outlet.name}
-                </option>
-              ))}
-            </RoundedSelect>
-          </label>
+          {outlets.length === 1 ? (
+            <div className="field uniform-fixed-outlet">
+              <span>Outlet</span>
+              <div>{outlets[0].code} · {outlets[0].name}</div>
+            </div>
+          ) : (
+            <label className="field">
+              <span>Outlet</span>
+              <RoundedSelect
+                value={reportOutletId}
+                onChange={(event) => {
+                  setPage(1);
+                  setReportOutletId(event.target.value);
+                  setReportEmployeeId("");
+                }}
+              >
+                <option value="">All accessible outlets</option>
+                {(outlets ?? []).map((outlet) => (
+                  <option key={outlet._id} value={outlet._id}>
+                    {outlet.code} · {outlet.name}
+                  </option>
+                ))}
+              </RoundedSelect>
+            </label>
+          )}
           <label className="field">
             <span>Search employee</span>
             <input
