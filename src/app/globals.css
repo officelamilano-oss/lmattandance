@@ -10003,7 +10003,7 @@ textarea {
 }
 
 main .content-area :not(svg):not(path) {
-    color: var(--ink);
+    color: #000000;
 }
 
 body h1,
@@ -14783,225 +14783,7 @@ body:has(.mobile-scrim) {
   overscroll-behavior: none;
 }
 
-/* ---------- Voucher page ---------- */
-/* =========================================================
-   globals.css me ye changes karo (har block ke upar likha hai)
-   ========================================================= */
 
-/* ---------- 1) PURANA .vc-rowedit block REPLACE karo ---------- */
-.vc-rowedit {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px 28px;
-  gap: 6px;
-  align-items: start;
-}
-
-.vc-rowedit input {
-  height: 38px;
-}
-
-/* mobile wale @media (max-width: 560px) me bhi .vc-rowedit ko
-   ye banao (purana 1fr 28px hata do): */
-@media (max-width: 560px) {
-  .vc-rowedit {
-    grid-template-columns: minmax(0, 1fr) 84px 28px;
-  }
-}
-
-/* ---------- 2) Selection border: ab cut line pe nahi chadhegi ---------- */
-.vc-slot.is-clickable {
-  outline: 0.3mm dashed #cfc7b8;
-  outline-offset: -0.3mm;
-  cursor: pointer;
-}
-
-.vc-slot.is-active {
-  outline: 0.7mm solid #9a0000;
-  outline-offset: -0.7mm;
-}
-
-/* ---------- 3) Details box: PURANA `.vc-box-body` rule delete karo,
-   aur `.vc-box-head, .vc-box-body, .vc-box-total` wale grouped rule se
-   `.vc-box-body` hata do (sirf head aur total rakho). Phir ye add karo ---------- */
-.vc-box-body {
-  display: flex;
-  min-height: 0;
-  flex: 1;
-  flex-direction: column;
-}
-
-.vc-line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 26mm 13mm;
-}
-
-.vc-line-fill {
-  flex: 1;
-}
-
-/* ---------- 4) Foot: signature ke liye ---------- */
-.vc-foot-right {
-  min-height: 12mm;
-  align-items: flex-end;
-}
-
-.vc-sign-img {
-  display: block;
-  max-width: 38mm;
-  height: 11mm;
-  object-fit: contain;
-}
-
-/* ---------- 5) Signature manager (form side) ---------- */
-.vc-btn-sm {
-  min-height: 30px;
-  padding: 4px 10px;
-  font-size: 12px;
-}
-
-.vc-error {
-  margin: 0 0 8px;
-  color: #b91c1c;
-  font-size: 12px;
-}
-
-.vc-signs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.vc-sign {
-  overflow: hidden;
-  border: 1px solid var(--vc-border);
-  border-radius: 12px;
-  background: var(--vc-bg-input);
-}
-
-.vc-sign.is-default {
-  border-color: var(--vc-accent);
-  box-shadow: 0 0 0 2px var(--vc-accent-soft);
-}
-
-/* signature hamesha kaali ink jaisi dikhe, dark mode me bhi */
-.vc-sign img {
-  display: block;
-  width: 100%;
-  height: 56px;
-  padding: 6px;
-  background: #fff;
-  object-fit: contain;
-}
-
-.vc-sign-meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 2px 4px 2px 8px;
-  color: var(--vc-muted);
-  font-size: 11px;
-}
-
-.vc-sign-meta span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.vc-sign-actions {
-  display: flex;
-  flex: none;
-}
-
-.vc-x-sm {
-  width: 26px;
-  height: 28px;
-}
-
-.vc-sign.is-default .vc-x-sm:first-child {
-  color: var(--vc-accent);
-}
-
-.vc-select {
-  box-sizing: border-box;
-  width: 100%;
-  padding: 9px 11px;
-  border: 1px solid var(--vc-border);
-  border-radius: 10px;
-  background: var(--vc-bg-input);
-  color: var(--vc-text);
-  font: inherit;
-  font-size: 14px;
-}
-
-/* ---------- 6) PRINT: tag aur red border kabhi print na ho ---------- */
-@media print {
-  .vc-print-portal .vc-slot-tag {
-    display: none !important;
-  }
-
-  .vc-print-portal .vc-slot,
-  .vc-print-portal .vc-slot.is-clickable,
-  .vc-print-portal .vc-slot.is-active {
-    outline: none !important;
-  }
-}
-
-@media print {
-  html:has(.vc-print-portal),
-  body:has(.vc-print-portal) {
-    height: auto !important;
-    overflow: visible !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: #fff !important;
-  }
-
-  body:has(.vc-print-portal) > *:not(.vc-print-portal) {
-    display: none !important;
-  }
-
-  body:has(.vc-print-portal) .vc-print-portal {
-    display: block !important;
-  }
-
-  .vc-print-portal .vc-sheet {
-    page: vc-voucher;
-    break-after: page;
-    box-shadow: none;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-}
-
-@media (max-width: 560px) {
-  .vc-card {
-    padding: 14px;
-  }
-
-  .vc-card-head {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .vc-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .vc-field-wide {
-    grid-column: auto;
-  }
-
-  .vc-actions {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .vc-rowedit {
-    grid-template-columns: minmax(0, 1fr) 28px;
-  }
-}
 
 .uniform-deductions-page .uniform-selectors {
   padding-top: 12px;
@@ -15029,4 +14811,887 @@ body:has(.mobile-scrim) {
   outline: none !important;
   box-shadow: 0 0 0 2px
     color-mix(in srgb, var(--cherry) 14%, transparent) !important;
+}
+
+
+/* ---------- Voucher page ---------- */
+/* =========================================================
+   VOUCHER PAGE  (prefix: vc-)
+   globals.css me purane vc- block ki jagah ye poora paste karo.
+   (Tumhare 2 changes included hain: .vc-sheet padding:0 aur
+    .vc-row2 grid-template-columns: minmax(0, 2fr) auto minmax(0, 1fr))
+   ========================================================= */
+
+.vc-page {
+  --vc-accent: #9a0000;
+  --vc-accent-soft: #fbeaea;
+  --vc-card: #fffdf9;
+  --vc-bg-input: #ffffff;
+  --vc-border: #e4ddd0;
+  --vc-text: #1c1917;
+  --vc-muted: #78716c;
+  --vc-stage: #e9e6df;
+
+  display: grid;
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  color: var(--vc-text);
+}
+
+:root[data-theme="dark"] .vc-page,
+.dark .vc-page {
+  --vc-card: #1d1a17;
+  --vc-bg-input: #26221e;
+  --vc-border: #3a342e;
+  --vc-text: #f1ebe3;
+  --vc-muted: #a8a29e;
+  --vc-accent-soft: #3a1414;
+  --vc-stage: #2a2723;
+}
+
+@media (max-width: 1100px) {
+  .vc-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vc-preview-card {
+    position: static;
+  }
+}
+
+.vc-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--vc-border);
+  border-radius: 18px;
+  background: var(--vc-card);
+  color: var(--vc-text);
+}
+
+.vc-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.vc-card-head h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.vc-hint {
+  color: var(--vc-muted);
+  font-size: 12px;
+}
+
+.vc-preview-card {
+  position: sticky;
+  top: 12px;
+}
+
+/* ---------- Voucher 1 / Voucher 2 tabs ---------- */
+.vc-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.vc-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 1px solid var(--vc-border);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--vc-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vc-tab strong {
+  font-size: 13px;
+}
+
+.vc-tab span {
+  color: var(--vc-muted);
+  font-size: 11px;
+}
+
+.vc-tab.is-active {
+  border-color: var(--vc-accent);
+  background: var(--vc-accent-soft);
+}
+
+/* ---------- Form ---------- */
+.vc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.vc-grid-gap {
+  margin-top: 14px;
+}
+
+.vc-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+  color: var(--vc-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.vc-field-wide {
+  grid-column: 1 / -1;
+}
+
+.vc-field input,
+.vc-rowedit input,
+.vc-rowedit textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--vc-border);
+  border-radius: 10px;
+  outline: none;
+  background: var(--vc-bg-input);
+  color: var(--vc-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.vc-field input:disabled {
+  opacity: 0.75;
+}
+
+.vc-field input:focus,
+.vc-rowedit input:focus,
+.vc-rowedit textarea:focus {
+  border-color: var(--vc-accent);
+  box-shadow: 0 0 0 3px var(--vc-accent-soft);
+}
+
+.vc-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--vc-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.vc-field > .vc-check {
+  margin-top: 2px;
+}
+
+.vc-check input {
+  width: auto;
+  accent-color: var(--vc-accent);
+}
+
+.vc-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 18px 0 8px;
+}
+
+.vc-sub {
+  margin: 0;
+  color: var(--vc-accent);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.vc-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+/* details text | amount | remove */
+.vc-rowedit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 96px 28px;
+  gap: 6px;
+  align-items: start;
+}
+
+.vc-rowedit textarea {
+  min-height: 38px;
+  resize: vertical;
+}
+
+.vc-x {
+  display: grid;
+  width: 28px;
+  height: 38px;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--vc-muted);
+  cursor: pointer;
+}
+
+.vc-warn {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff4d6;
+  color: #7a5200;
+  font-size: 12px;
+}
+
+/* ---------- Signature box ---------- */
+.vc-sign-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: 1px dashed var(--vc-border);
+  border-radius: 12px;
+}
+
+.vc-sign-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.vc-sign-saved {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.vc-sign-thumb {
+  display: grid;
+  min-height: 64px;
+  place-items: center;
+  padding: 6px;
+  border: 1px solid var(--vc-border);
+  border-radius: 10px;
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%),
+    linear-gradient(45deg, #eee 25%, transparent 25%, transparent 75%, #eee 75%);
+  background-position: 0 0, 6px 6px;
+  background-size: 12px 12px;
+}
+
+.vc-sign-thumb img {
+  display: block;
+  max-width: 100%;
+  max-height: 60px;
+  object-fit: contain;
+}
+
+.vc-sign-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vc-wide-btn {
+  width: 100%;
+}
+
+.vc-file {
+  display: none;
+}
+
+/* ---------- Text style (segmented buttons) ---------- */
+.vc-style {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.vc-style-label {
+  color: var(--vc-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.vc-seg {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.vc-seg-btn {
+  min-height: 38px;
+  padding: 6px;
+  border: 1px solid var(--vc-border);
+  border-radius: 10px;
+  background: var(--vc-bg-input);
+  color: var(--vc-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vc-seg-hand1 {
+  font-family: var(--vc-font-1, "Segoe Print", cursive);
+  font-size: 17px;
+}
+
+.vc-seg-hand2 {
+  font-family: var(--vc-font-2, "Segoe Print", cursive);
+  font-size: 14px;
+}
+
+.vc-seg-hand3 {
+  font-family: var(--vc-font-3, "Segoe Print", cursive);
+  font-size: 15px;
+}
+
+.vc-seg-hand4 {
+  font-family: var(--vc-font-4, "Segoe Print", cursive);
+  font-size: 15px;
+}
+
+.vc-seg-hand5 {
+  font-family: var(--vc-font-5, "Segoe Print", cursive);
+  font-size: 14px;
+}
+
+.vc-seg-hand6 {
+  font-family: var(--vc-font-6, "Segoe Print", cursive);
+  font-size: 19px;
+}
+
+.vc-seg-hand7 {
+  font-family: var(--vc-font-7, "Segoe Print", cursive);
+  font-size: 15px;
+}
+
+/* active option: red background, WHITE text */
+.vc-seg-btn.is-active {
+  border-color: var(--vc-accent);
+  background: var(--vc-accent);
+  color: #fff !important;
+}
+
+/* ---------- Buttons ---------- */
+.vc-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.vc-wide {
+  grid-column: 1 / -1;
+}
+
+.vc-btn {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--vc-border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--vc-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vc-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* red buttons: text hamesha white */
+.vc-btn.vc-btn-primary {
+  border-color: var(--vc-accent);
+  background: var(--vc-accent);
+  color: #fff !important;
+}
+
+.vc-btn.vc-btn-primary svg {
+  color: #fff !important;
+}
+
+.vc-print {
+  padding: 12px;
+  font-size: 15px;
+}
+
+/* hover sirf real mouse pe (mobile pe sticky hover nahi) */
+@media (hover: hover) and (pointer: fine) {
+  .vc-x:hover {
+    color: var(--vc-accent);
+  }
+
+  .vc-btn-ghost:hover:not(:disabled) {
+    background: var(--vc-accent-soft);
+  }
+
+  .vc-btn.vc-btn-primary:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+}
+
+/* ---------- A4 preview (poori sheet, width ke hisaab se scale) ---------- */
+.vc-preview-wrap {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  max-width: 210mm;
+  margin-inline: auto;
+  aspect-ratio: 210 / 297;
+  border-radius: 6px;
+  background: var(--vc-stage);
+}
+
+.vc-preview-scale {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 210mm;
+  height: 297mm;
+  transform-origin: top left;
+}
+
+.vc-preview-scale .vc-sheet {
+  height: 297mm;
+  overflow: hidden;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18);
+}
+
+/* ---------- A4 sheet: voucher 1 + cut line + voucher 2 ---------- */
+.vc-sheet {
+  display: flex;
+  width: 210mm;
+  min-height: 296mm;
+  box-sizing: border-box;
+  flex-direction: column;
+  padding: 0;
+  background: #fff;
+  color-scheme: light;
+}
+
+.vc-slot {
+  position: relative;
+  display: flex;
+  min-height: 135mm;
+  flex: 1 1 0;
+}
+
+.vc-slot .vc-voucher {
+  flex: 1;
+}
+
+/* koi red border/outline nahi: sirf chhota "Voucher 1/2" tag (preview me) */
+.vc-slot.is-clickable {
+  cursor: pointer;
+}
+
+.vc-slot-tag {
+  position: absolute;
+  top: 2mm;
+  right: 3mm;
+  z-index: 1;
+  padding: 0.6mm 2.5mm;
+  border-radius: 2mm;
+  background: #8a8a8a;
+  color: #fff;
+  font: 700 8pt Arial, Helvetica, sans-serif;
+}
+
+.vc-slot.is-active .vc-slot-tag {
+  background: #9a0000;
+}
+
+.vc-cut {
+  flex: none;
+  margin: 3mm 6mm;
+  border-top: 0.3mm dashed #888;
+}
+
+/* =========================================================
+   THE VOUCHER (paper hamesha white, A4 ki poori width)
+   ========================================================= */
+.vc-voucher {
+  --ink: #111;
+  --pen: #1f2f8f;
+  --hand-font: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+  --hand-size: 13pt;
+  position: relative;
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  flex-direction: column;
+  padding: 6mm 7mm 5mm;
+  background: #fff;
+  color: var(--ink);
+  color-scheme: light;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 9.5pt;
+  line-height: 1.25;
+}
+
+.vc-voucher * {
+  box-sizing: border-box;
+}
+
+/* handwriting options */
+.vc-hand .vc-val {
+  color: var(--pen);
+  font-family: var(--hand-font);
+  font-size: var(--hand-size);
+  line-height: 1.1;
+}
+
+.vc-hand1 {
+  --hand-font: var(--vc-font-1, "Segoe Print", cursive);
+  --hand-size: 14pt;
+}
+
+.vc-hand2 {
+  --hand-font: var(--vc-font-2, "Segoe Print", cursive);
+  --hand-size: 11.5pt;
+}
+
+.vc-hand3 {
+  --hand-font: var(--vc-font-3, "Segoe Print", cursive);
+  --hand-size: 12.5pt;
+}
+
+.vc-hand4 {
+  --hand-font: var(--vc-font-4, "Segoe Print", cursive);
+  --hand-size: 13.5pt;
+}
+
+.vc-hand5 {
+  --hand-font: var(--vc-font-5, "Segoe Print", cursive);
+  --hand-size: 11.5pt;
+}
+
+.vc-hand6 {
+  --hand-font: var(--vc-font-6, "Segoe Print", cursive);
+  --hand-size: 16pt;
+}
+
+.vc-hand7 {
+  --hand-font: var(--vc-font-7, "Segoe Print", cursive);
+  --hand-size: 14pt;
+}
+
+.vc-lbl {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.vc-lbl small {
+  display: block;
+  font-size: 8.5pt;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.vc-val {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 10pt;
+}
+
+.vc-hand .vc-val {
+  font-size: var(--hand-size);
+}
+
+/* Row 1: [empty] [TITLE centered] [No. : ____] */
+.vc-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 4mm;
+}
+
+.vc-title {
+  grid-column: 2;
+  padding-bottom: 0.8mm;
+  border-bottom: 0.6mm solid var(--ink);
+  font-size: 12pt;
+  font-weight: 800;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.vc-no {
+  grid-column: 3;
+  display: flex;
+  align-items: flex-end;
+  gap: 2mm;
+}
+
+/* Row 2: [Received From: .....] [DATE : ____ (No. ke neeche)] */
+.vc-row2 {
+  grid-template-columns: minmax(0, 2fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 4mm;
+  margin-top: 3mm;
+  display: grid;
+}
+
+.vc-rf {
+  grid-column: 1 / 3;
+  display: flex;
+  min-width: 0;
+  align-items: flex-end;
+  gap: 2mm;
+  padding-bottom: 0.8mm;
+}
+
+.vc-date {
+  grid-column: 3;
+  display: flex;
+  align-items: flex-end;
+  gap: 2mm;
+}
+
+.vc-line-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 2mm;
+  margin-top: 2.5mm;
+}
+
+.vc-fill {
+  min-width: 0;
+  min-height: 5.8mm;
+  flex: 1;
+  padding: 0 1.5mm;
+  border-bottom: 0.3mm solid var(--ink);
+}
+
+.vc-words-row .vc-lbl-2 {
+  width: 27mm;
+  line-height: 1.1;
+  white-space: normal;
+}
+
+/* DETAILS box */
+.vc-box {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+  margin-top: 3mm;
+  border: 0.5mm solid var(--ink);
+  border-radius: 5mm;
+}
+
+.vc-box-head,
+.vc-box-body,
+.vc-box-total {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26mm 13mm;
+}
+
+.vc-box-head {
+  border-bottom: 0.4mm solid var(--ink);
+  font-size: 9pt;
+  font-weight: 800;
+  text-align: center;
+}
+
+.vc-box-head > div {
+  padding: 1mm 0;
+}
+
+/* har row: [details | Rs | Ps] aur amount usi row ke saath align */
+.vc-box-body {
+  min-height: 0;
+  flex: 1;
+  grid-template-rows: 1fr; /* inline style se override hota hai */
+}
+
+.vc-box-total {
+  min-height: 8mm;
+  border-top: 0.5mm solid var(--ink);
+  font-weight: 800;
+}
+
+.vc-box-total .vc-c-details {
+  display: flex;
+  align-items: center;
+}
+
+.vc-c-rs,
+.vc-c-ps {
+  border-left: 0.4mm solid var(--ink);
+}
+
+.vc-c-details {
+  min-width: 0;
+  padding: 0.4mm 2.5mm;
+}
+
+.vc-box-head .vc-c-details {
+  padding: 1mm 0;
+}
+
+.vc-drow {
+  padding: 0.4mm 2.5mm;
+}
+
+.vc-amt {
+  padding: 0.4mm 2mm;
+  font-weight: 600;
+}
+
+.vc-box-total .vc-amt {
+  display: flex;
+  align-items: center;
+}
+
+/* Received by (left) / Approved by (right), no underline */
+.vc-foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 10mm;
+  margin-top: 3mm;
+}
+
+.vc-foot-left,
+.vc-foot-right {
+  display: flex;
+  min-height: 6mm;
+  flex: 1;
+  align-items: flex-end;
+  gap: 2mm;
+}
+
+.vc-foot-right {
+  justify-content: flex-end;
+}
+
+/* approver signature (transparent PNG) */
+.vc-sign {
+  display: block;
+  height: 15mm;
+  width: auto;
+  max-width: 55mm;
+  margin-bottom: -2mm;
+  object-fit: contain;
+}
+
+/* =========================================================
+   PRINT: A4, voucher 1 upar + voucher 2 neeche
+   ========================================================= */
+.vc-print-portal {
+  display: none;
+}
+
+@page vc-voucher {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html:has(.vc-print-portal),
+  body:has(.vc-print-portal) {
+    height: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  body:has(.vc-print-portal) > *:not(.vc-print-portal) {
+    display: none !important;
+  }
+
+  body:has(.vc-print-portal) .vc-print-portal {
+    display: block !important;
+  }
+
+  .vc-print-portal .vc-sheet {
+    page: vc-voucher;
+    break-after: page;
+    box-shadow: none;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* print me koi tag / outline / red badge nahi */
+  .vc-slot-tag {
+    display: none !important;
+  }
+
+  .vc-slot,
+  .vc-slot.is-active,
+  .vc-slot.is-clickable {
+    outline: none !important;
+    box-shadow: none !important;
+  }
+}
+
+@media (max-width: 560px) {
+  .vc-card {
+    padding: 14px;
+  }
+
+  .vc-card-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .vc-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vc-field-wide {
+    grid-column: auto;
+  }
+
+  .vc-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .vc-rowedit {
+    grid-template-columns: minmax(0, 1fr) 80px 28px;
+  }
+
+  .vc-seg {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vc-sign-saved {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

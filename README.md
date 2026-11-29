@@ -63,6 +63,12 @@ Switching providers changes where **new** uploads go; previously uploaded docume
 
 The app uses a local username/email and password sign-in backed by MongoDB. Admin usernames may be any non-empty text, including an email address, up to 254 characters. Admin passwords must be at least 10 and at most 1024 characters; they are SHA-256 pre-hashed and then bcrypt-hashed before storage so passwords longer than bcrypt's 72-byte input limit work. Existing bcrypt password hashes remain verifiable. The `ADMIN_PASSWORD` value is used only to initialize an admin without existing credentials. Keep `.env.local` private and choose a unique password.
 
+### Optional Redis
+
+Set `REDIS_URL` to the Redis connection URL from your provider in `.env.local` and the deployment environment. For Redis Cloud, open the database's **Connect** panel and use the URL from its Redis CLI command, removing the `redis-cli -u ` prefix. URL-encode special characters in the password. Keep this value server-side; do not use a `NEXT_PUBLIC_` prefix. Leaving it blank keeps the current application behavior unchanged. Verify the connection with `npm run redis:smoke`; the check writes and removes a temporary key.
+
+MongoDB remains the source of truth for attendance, employee, and payroll records. This connection setup does not move or cache application data.
+
 ## Safe Database Setup
 
 The setup command connects only to the configured database. It does not drop collections or remove records. It normalizes existing email and employee-code values, adds query and uniqueness indexes, removes the obsolete unique `attendance(employeeId, date)` index left by the former per-employee attendance schema, inserts default payroll settings only when absent, and inserts missing inactive `OUT01`-`OUT10` placeholders only when their code is absent.

@@ -11,14 +11,21 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
+  Caveat,
+  Covered_By_Your_Grace,
+  Indie_Flower,
+  Kalam,
+  Patrick_Hand,
+  Reenie_Beanie,
+  Shadows_Into_Light,
+} from "next/font/google";
+import {
   ArrowLeft,
   ArrowRight,
   CirclePlus,
   Copy,
   Eraser,
-  PenLine,
   Printer,
-  Star,
   Trash2,
   Upload,
   X,
@@ -29,7 +36,59 @@ import {
   parseAmountToPaise,
 } from "@/lib/voucher-format";
 
-type DetailRow = { text: string; amount: string };
+/* ---------- Handwriting fonts (3 options) ---------- */
+const hand1 = Caveat({ subsets: ["latin"], variable: "--vc-font-1", display: "swap" });
+const hand2 = Kalam({
+  subsets: ["latin", "devanagari"],
+  weight: ["400"],
+  variable: "--vc-font-2",
+  display: "swap",
+});
+const hand3 = Patrick_Hand({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--vc-font-3",
+  display: "swap",
+});
+const hand4 = Shadows_Into_Light({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--vc-font-4",
+  display: "swap",
+});
+const hand5 = Indie_Flower({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--vc-font-5",
+  display: "swap",
+});
+const hand6 = Reenie_Beanie({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--vc-font-6",
+  display: "swap",
+});
+const hand7 = Covered_By_Your_Grace({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--vc-font-7",
+  display: "swap",
+});
+const FONT_VARS = [
+  hand1.variable,
+  hand2.variable,
+  hand3.variable,
+  hand4.variable,
+  hand5.variable,
+  hand6.variable,
+  hand7.variable,
+].join(" ");
+
+/* ---------- Types ---------- */
+type VoucherRow = {
+  text: string;
+  amount: string;
+};
 
 type VoucherData = {
   receivedFrom: string;
@@ -39,24 +98,233 @@ type VoucherData = {
   words: string;
   onAccount: string;
   name: string;
-  rows: DetailRow[]; // har row: details text + apna amount
+  rows: VoucherRow[];
   receivedBy: string;
   approvedBy: string;
-  // null = default signature, "none" = koi signature nahi, warna signature id
-  signatureId: string | null;
+  showSignature: boolean;
 };
 
-type Signature = { id: string; name: string; src: string };
+type TextStyle =
+  | "normal"
+  | "hand1"
+  | "hand2"
+  | "hand3"
+  | "hand4"
+  | "hand5"
+  | "hand6"
+  | "hand7";
 
-const MAX_DETAIL_ROWS = 8;
+const TEXT_STYLES: { id: TextStyle; label: string }[] = [
+  { id: "normal", label: "Normal" },
+  { id: "hand1", label: "Hand 1" },
+  { id: "hand2", label: "Hand 2" },
+  { id: "hand3", label: "Hand 3" },
+  { id: "hand4", label: "Hand 4" },
+  { id: "hand5", label: "Hand 5" },
+  { id: "hand6", label: "Hand 6" },
+  { id: "hand7", label: "Hand 7" },
+];
+
+const MAX_ROWS = 8;
 const VOUCHER_TITLE = "MFW FOODS PRIVATE LIMITED"; // fixed
 const SHEET_WIDTH_MM = 210;
-const SIGN_STORAGE_KEY = "mfw-voucher-signatures";
 
+/* ---------- Signature storage (browser me save, refresh pe nahi jayega) ---------- */
+const SIGN_KEY = "lm-voucher-approver-signature";
+const SIGN_EVENT = "lm-voucher-signature-change";
+
+function subscribeSignature(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(SIGN_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(SIGN_EVENT, callback);
+  };
+}
+function getSignatureSnapshot(): string {
+  try {
+    return window.localStorage.getItem(SIGN_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+const getSignatureServerSnapshot = () => "";
+
+function writeSignature(value: string | null): boolean {
+  try {
+    if (value) window.localStorage.setItem(SIGN_KEY, value);
+    else window.localStorage.removeItem(SIGN_KEY);
+    window.dispatchEvent(new Event(SIGN_EVENT));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Signature ki photo -> transparent PNG (digital signature jaisa).
+ * 1. paper ka soft background estimate karta hai (shadow/light ka farq hat jata hai)
+ * 2. jahan pen ki ink hai wahi rakhta hai, baaki transparent
+ * 3. ink ko saaf dark colour deta hai, aur khaali kinare crop kar deta hai
+ */
+async function makeTransparentSignature(file: File): Promise<string> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("load"));
+      el.src = url;
+    });
+
+    const scale = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw new Error("canvas");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const src = ctx.getImageData(0, 0, w, h);
+
+    // soft background map: chhota karke wapas bada
+    const small = document.createElement("canvas");
+    small.width = Math.max(1, Math.round(w / 16));
+    small.height = Math.max(1, Math.round(h / 16));
+    const sctx = small.getContext("2d");
+    if (!sctx) throw new Error("canvas");
+    sctx.imageSmoothingQuality = "high";
+    sctx.drawImage(canvas, 0, 0, small.width, small.height);
+
+    const bgCanvas = document.createElement("canvas");
+    bgCanvas.width = w;
+    bgCanvas.height = h;
+    const bctx = bgCanvas.getContext("2d", { willReadFrequently: true });
+    if (!bctx) throw new Error("canvas");
+    bctx.imageSmoothingEnabled = true;
+    bctx.imageSmoothingQuality = "high";
+    bctx.drawImage(small, 0, 0, w, h);
+    const bg = bctx.getImageData(0, 0, w, h).data;
+
+    const px = src.data;
+
+    // 1) ink mask: jahan pen hai wahi dark + opaque, baaki transparent
+    for (let i = 0; i < px.length; i += 4) {
+      const lum = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+      const bgLum = Math.max(1, 0.299 * bg[i] + 0.587 * bg[i + 1] + 0.114 * bg[i + 2]);
+      const darkness = 1 - Math.min(1, lum / bgLum);
+
+      let a = (darkness - 0.08) / 0.2;
+      a = a <= 0 ? 0 : a >= 1 ? 1 : a * a * (3 - 2 * a);
+
+      px[i] = 10;
+      px[i + 1] = 10;
+      px[i + 2] = 10;
+      px[i + 3] = Math.round(a * 255);
+    }
+
+    // 2) chhote dhabbe / dots hatao: sirf bade connected strokes (asli signature) rakho
+    const CELL = 12;
+    const gw = Math.ceil(w / CELL);
+    const gh = Math.ceil(h / CELL);
+    const cellInk = new Uint32Array(gw * gh);
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        if (px[(y * w + x) * 4 + 3] > 60) {
+          cellInk[Math.floor(y / CELL) * gw + Math.floor(x / CELL)] += 1;
+        }
+      }
+    }
+
+    const label = new Int32Array(gw * gh).fill(-1);
+    const weights: number[] = [];
+    for (let start = 0; start < cellInk.length; start += 1) {
+      if (cellInk[start] < 2 || label[start] !== -1) continue;
+      const id = weights.length;
+      let weight = 0;
+      const stack = [start];
+      label[start] = id;
+      while (stack.length) {
+        const cell = stack.pop() as number;
+        weight += cellInk[cell];
+        const cx = cell % gw;
+        const cy = Math.floor(cell / gw);
+        for (let dy = -2; dy <= 2; dy += 1) {
+          for (let dx = -2; dx <= 2; dx += 1) {
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (nx < 0 || ny < 0 || nx >= gw || ny >= gh) continue;
+            const n = ny * gw + nx;
+            if (cellInk[n] >= 2 && label[n] === -1) {
+              label[n] = id;
+              stack.push(n);
+            }
+          }
+        }
+      }
+      weights.push(weight);
+    }
+
+    if (!weights.length) throw new Error("empty");
+    const maxWeight = Math.max(...weights);
+    const keep = weights.map((weight) => weight >= maxWeight * 0.12);
+
+    let minX = w;
+    let minY = h;
+    let maxX = -1;
+    let maxY = -1;
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const alphaIndex = (y * w + x) * 4 + 3;
+        if (px[alphaIndex] === 0) continue;
+        const group = label[Math.floor(y / CELL) * gw + Math.floor(x / CELL)];
+        if (group === -1 || !keep[group]) {
+          px[alphaIndex] = 0; // dhabba hata diya
+          continue;
+        }
+        if (px[alphaIndex] > 60) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    if (maxX < 0) throw new Error("empty");
+
+    ctx.putImageData(src, 0, 0);
+
+    const pad = Math.round(Math.max(w, h) * 0.02);
+    const x0 = Math.max(0, minX - pad);
+    const y0 = Math.max(0, minY - pad);
+    const cw = Math.min(w, maxX + pad) - x0;
+    const ch = Math.min(h, maxY + pad) - y0;
+
+    const outScale = Math.min(1, 700 / cw);
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round(cw * outScale));
+    out.height = Math.max(1, Math.round(ch * outScale));
+    const octx = out.getContext("2d");
+    if (!octx) throw new Error("canvas");
+    octx.imageSmoothingQuality = "high";
+    octx.drawImage(canvas, x0, y0, cw, ch, 0, 0, out.width, out.height);
+    return out.toDataURL("image/png");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/* ---------- Helpers ---------- */
 const subscribeToHydration = () => () => {};
 const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
 
+// Sirf date pehle se bhari hoti hai, baaki sab blank
 function makeBlankVoucher(today: string): VoucherData {
   return {
     receivedFrom: "",
@@ -69,7 +337,7 @@ function makeBlankVoucher(today: string): VoucherData {
     rows: [{ text: "", amount: "" }],
     receivedBy: "",
     approvedBy: "",
-    signatureId: null,
+    showSignature: true,
   };
 }
 
@@ -79,130 +347,25 @@ function displayDate(value: string): string {
   return `${day}/${month}/${year}`;
 }
 
-/* ---------------- amount helpers ---------------- */
-function rowPaise(row: DetailRow): number {
-  return row.amount.trim() === "" ? 0 : parseAmountToPaise(row.amount);
-}
-
 function hasAnyAmount(data: VoucherData): boolean {
   return data.rows.some((row) => row.amount.trim() !== "");
 }
 
-function totalPaise(data: VoucherData): number {
-  return data.rows.reduce((sum, row) => sum + rowPaise(row), 0);
+function totalPaiseOf(data: VoucherData): number {
+  return data.rows.reduce((sum, row) => sum + parseAmountToPaise(row.amount), 0);
 }
 
-function splitPaise(paise: number) {
+function splitPaise(paise: number): { rs: string; ps: string } {
   return {
-    rupees: formatRupees(Math.floor(paise / 100)),
-    paise: String(paise % 100).padStart(2, "0"),
+    rs: formatRupees(Math.floor(paise / 100)),
+    ps: String(paise % 100).padStart(2, "0"),
   };
 }
 
 function amountSummary(data: VoucherData): string {
   if (!hasAnyAmount(data)) return "Empty";
-  const { rupees, paise } = splitPaise(totalPaise(data));
-  return `Rs. ${rupees}.${paise}`;
-}
-
-/* ---------------- signature: background remove ---------------- */
-// Photo/scan se paper ka background hata kar sirf siyahi (ink) rakhta hai,
-// transparent PNG banata hai aur extra khali jagah crop kar deta hai.
-async function makeDigitalSignature(file: File): Promise<string> {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image();
-    await new Promise<void>((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = () => reject(new Error("Image load nahi hui"));
-      img.src = url;
-    });
-
-    const scale = Math.min(1, 700 / img.width);
-    const w = Math.max(1, Math.round(img.width * scale));
-    const h = Math.max(1, Math.round(img.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) throw new Error("Canvas support nahi hai");
-    ctx.drawImage(img, 0, 0, w, h);
-
-    const image = ctx.getImageData(0, 0, w, h);
-    const px = image.data;
-    const total = w * h;
-
-    // paper ki brightness (background) = 85th percentile of luminance
-    const hist = new Uint32Array(256);
-    for (let i = 0; i < total; i++) {
-      const o = i * 4;
-      if (px[o + 3] < 128) continue;
-      const lum = Math.round(
-        0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2],
-      );
-      hist[lum]++;
-    }
-    let seen = 0;
-    const counted = hist.reduce((a, b) => a + b, 0) || 1;
-    let bg = 255;
-    for (let l = 0; l < 256; l++) {
-      seen += hist[l];
-      if (seen >= counted * 0.85) {
-        bg = l;
-        break;
-      }
-    }
-    const hi = Math.max(60, bg * 0.9); // isse halka = paper -> transparent
-    const lo = hi * 0.55; // isse gehra = pura ink
-
-    let minX = w;
-    let minY = h;
-    let maxX = -1;
-    let maxY = -1;
-
-    for (let i = 0; i < total; i++) {
-      const o = i * 4;
-      const lum = 0.299 * px[o] + 0.587 * px[o + 1] + 0.114 * px[o + 2];
-      let alpha =
-        lum >= hi ? 0 : lum <= lo ? 255 : (255 * (hi - lum)) / (hi - lo);
-      alpha = (alpha * px[o + 3]) / 255;
-      // ink thoda gehra karo taaki print me saaf dikhe
-      px[o] = px[o] * 0.7;
-      px[o + 1] = px[o + 1] * 0.7;
-      px[o + 2] = px[o + 2] * 0.7;
-      px[o + 3] = alpha;
-      if (alpha > 40) {
-        const x = i % w;
-        const y = (i - x) / w;
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
-      }
-    }
-
-    if (maxX < 0) throw new Error("Signature nahi mili, saaf photo try karo");
-    ctx.putImageData(image, 0, 0);
-
-    const pad = 6;
-    const sx = Math.max(0, minX - pad);
-    const sy = Math.max(0, minY - pad);
-    const sw = Math.min(w - sx, maxX - minX + 1 + pad * 2);
-    const sh = Math.min(h - sy, maxY - minY + 1 + pad * 2);
-    const out = document.createElement("canvas");
-    out.width = sw;
-    out.height = sh;
-    out.getContext("2d")?.drawImage(canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-    return out.toDataURL("image/png");
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-function newId(): string {
-  return typeof crypto !== "undefined" && "randomUUID" in crypto
-    ? crypto.randomUUID()
-    : Date.now().toString(36) + Math.random().toString(36).slice(2);
+  const { rs, ps } = splitPaise(totalPaiseOf(data));
+  return `Rs. ${rs}.${ps}`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -210,28 +373,34 @@ function newId(): string {
 /* ------------------------------------------------------------------ */
 function VoucherPaper({
   data,
-  handwriting,
-  signatureSrc,
+  textStyle,
+  signature,
 }: {
   data: VoucherData;
-  handwriting: boolean;
-  signatureSrc: string | null;
+  textStyle: TextStyle;
+  signature: string;
 }) {
   const hasAmount = hasAnyAmount(data);
-  const sum = totalPaise(data);
-  const totalParts = splitPaise(sum);
+  const total = splitPaise(totalPaiseOf(data));
   const words = data.wordsAuto
     ? hasAmount
-      ? formatIndianAmountInWords(sum)
+      ? formatIndianAmountInWords(totalPaiseOf(data))
       : ""
     : data.words;
 
   const visibleRows = data.rows.filter(
     (row) => row.text.trim() !== "" || row.amount.trim() !== "",
   );
+  const bodyRows = visibleRows.length
+    ? `repeat(${visibleRows.length}, auto) 1fr`
+    : "1fr";
+
+  const className =
+    textStyle === "normal" ? "vc-voucher" : `vc-voucher vc-hand vc-${textStyle}`;
 
   return (
-    <article className={handwriting ? "vc-voucher vc-hand" : "vc-voucher"}>
+    <article className={className}>
+      {/* Row 1: title in the center, No. on the right */}
       <div className="vc-top">
         <div className="vc-title">{VOUCHER_TITLE}</div>
         <div className="vc-no">
@@ -240,6 +409,7 @@ function VoucherPaper({
         </div>
       </div>
 
+      {/* Row 2: Received From on the left, DATE under No. */}
       <div className="vc-row2">
         <div className="vc-rf">
           <span className="vc-lbl">Received From:</span>
@@ -276,40 +446,30 @@ function VoucherPaper({
           <div className="vc-c-ps">Ps.</div>
         </div>
 
-        <div className="vc-box-body">
+        <div className="vc-box-body" style={{ gridTemplateRows: bodyRows }}>
           {visibleRows.map((row, index) => {
-            const has = row.amount.trim() !== "";
-            const parts = has ? splitPaise(rowPaise(row)) : null;
+            const filled = row.amount.trim() !== "";
+            const parts = splitPaise(parseAmountToPaise(row.amount));
             return (
-              <div className="vc-line" key={index}>
+              <Fragment key={index}>
                 <div className="vc-c-details vc-drow">
                   <span className="vc-val">{row.text}</span>
                 </div>
-                <div className="vc-c-rs vc-amt vc-val">
-                  {parts?.rupees ?? ""}
-                </div>
-                <div className="vc-c-ps vc-amt vc-val">
-                  {parts?.paise ?? ""}
-                </div>
-              </div>
+                <div className="vc-c-rs vc-amt vc-val">{filled ? parts.rs : ""}</div>
+                <div className="vc-c-ps vc-amt vc-val">{filled ? parts.ps : ""}</div>
+              </Fragment>
             );
           })}
-          {/* khali jagah bharta hai taaki column lines neeche tak jaayein */}
-          <div className="vc-line vc-line-fill">
-            <div className="vc-c-details" />
-            <div className="vc-c-rs" />
-            <div className="vc-c-ps" />
-          </div>
+          {/* filler row: vertical lines box ke neeche tak jaati hain */}
+          <div className="vc-c-details" />
+          <div className="vc-c-rs" />
+          <div className="vc-c-ps" />
         </div>
 
         <div className="vc-box-total">
           <div className="vc-c-details">TOTAL :</div>
-          <div className="vc-c-rs vc-amt vc-val">
-            {hasAmount ? totalParts.rupees : ""}
-          </div>
-          <div className="vc-c-ps vc-amt vc-val">
-            {hasAmount ? totalParts.paise : ""}
-          </div>
+          <div className="vc-c-rs vc-amt vc-val">{hasAmount ? total.rs : ""}</div>
+          <div className="vc-c-ps vc-amt vc-val">{hasAmount ? total.ps : ""}</div>
         </div>
       </div>
 
@@ -320,11 +480,11 @@ function VoucherPaper({
         </div>
         <div className="vc-foot-right">
           <span className="vc-lbl">Approved by :</span>
-          {signatureSrc && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="vc-sign-img" src={signatureSrc} alt="Signature" />
-          )}
           <span className="vc-val">{data.approvedBy}</span>
+          {signature && data.showSignature ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img className="vc-sign" src={signature} alt="" />
+          ) : null}
         </div>
       </div>
     </article>
@@ -336,14 +496,14 @@ function VoucherPaper({
 /* ------------------------------------------------------------------ */
 function VoucherSheet({
   vouchers,
-  handwriting,
-  resolveSignature,
+  textStyle,
+  signature,
   active,
   onSelect,
 }: {
   vouchers: VoucherData[];
-  handwriting: boolean;
-  resolveSignature: (data: VoucherData) => string | null;
+  textStyle: TextStyle;
+  signature: string;
   active?: number;
   onSelect?: (index: number) => void;
 }) {
@@ -382,11 +542,7 @@ function VoucherSheet({
               {interactive && (
                 <span className="vc-slot-tag">Voucher {index + 1}</span>
               )}
-              <VoucherPaper
-                data={data}
-                handwriting={handwriting}
-                signatureSrc={resolveSignature(data)}
-              />
+              <VoucherPaper data={data} textStyle={textStyle} signature={signature} />
             </div>
           </Fragment>
         );
@@ -409,28 +565,29 @@ export function AddVoucherPage({
     makeBlankVoucher(today),
   ]);
   const [active, setActive] = useState(0);
-  const [handwriting, setHandwriting] = useState(false);
+  const [textStyle, setTextStyle] = useState<TextStyle>("normal");
   const [previewScale, setPreviewScale] = useState(1);
-  const [signatures, setSignatures] = useState<Signature[]>([]);
-  const [defaultSignId, setDefaultSignId] = useState<string | null>(null);
-  const [signLoaded, setSignLoaded] = useState(false);
   const [signBusy, setSignBusy] = useState(false);
   const [signError, setSignError] = useState("");
   const previewRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
   const portalReady = useSyncExternalStore(
     subscribeToHydration,
     getClientSnapshot,
     getServerSnapshot,
   );
+  const signature = useSyncExternalStore(
+    subscribeSignature,
+    getSignatureSnapshot,
+    getSignatureServerSnapshot,
+  );
 
   const current = vouchers[active];
   const autoWords = hasAnyAmount(current)
-    ? formatIndianAmountInWords(totalPaise(current))
+    ? formatIndianAmountInWords(totalPaiseOf(current))
     : "";
-  const currentTotal = splitPaise(totalPaise(current));
 
-  /* preview scale */
   useEffect(() => {
     const preview = previewRef.current;
     if (!preview) return;
@@ -446,74 +603,6 @@ export function AddVoucherPage({
     return () => observer.disconnect();
   }, []);
 
-  /* signatures: browser me save / load */
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(SIGN_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as {
-          items?: Signature[];
-          defaultId?: string | null;
-        };
-        setSignatures(parsed.items ?? []);
-        setDefaultSignId(parsed.defaultId ?? null);
-      }
-    } catch {
-      /* ignore */
-    }
-    setSignLoaded(true);
-  }, []);
-
-  useEffect(() => {
-    if (!signLoaded) return;
-    try {
-      localStorage.setItem(
-        SIGN_STORAGE_KEY,
-        JSON.stringify({ items: signatures, defaultId: defaultSignId }),
-      );
-    } catch {
-      setSignError("Browser storage full hai, purani signature delete karo.");
-    }
-  }, [signatures, defaultSignId, signLoaded]);
-
-  function resolveSignature(data: VoucherData): string | null {
-    if (data.signatureId === "none") return null;
-    const own = data.signatureId
-      ? signatures.find((s) => s.id === data.signatureId)
-      : undefined;
-    const fallback = signatures.find((s) => s.id === defaultSignId);
-    return (own ?? fallback)?.src ?? null;
-  }
-
-  async function handleSignatureFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    setSignError("");
-    setSignBusy(true);
-    try {
-      const src = await makeDigitalSignature(file);
-      const id = newId();
-      const name = file.name.replace(/\.[^.]+$/, "") || "Signature";
-      setSignatures((list) => [...list, { id, name, src }]);
-      setDefaultSignId((currentDefault) => currentDefault ?? id);
-    } catch (error) {
-      setSignError(error instanceof Error ? error.message : "Upload fail hua");
-    } finally {
-      setSignBusy(false);
-    }
-  }
-
-  function removeSignature(id: string) {
-    const rest = signatures.filter((s) => s.id !== id);
-    setSignatures(rest);
-    if (defaultSignId === id) setDefaultSignId(rest[0]?.id ?? null);
-    setVouchers((list) =>
-      list.map((v) => (v.signatureId === id ? { ...v, signatureId: null } : v)),
-    );
-  }
-
-  /* voucher editing */
   function patch(partial: Partial<VoucherData>) {
     setVouchers((list) =>
       list.map((item, index) =>
@@ -522,7 +611,7 @@ export function AddVoucherPage({
     );
   }
 
-  function patchRow(rowIndex: number, partial: Partial<DetailRow>) {
+  function patchRow(rowIndex: number, partial: Partial<VoucherRow>) {
     patch({
       rows: current.rows.map((row, i) =>
         i === rowIndex ? { ...row, ...partial } : row,
@@ -531,7 +620,7 @@ export function AddVoucherPage({
   }
 
   function addRow() {
-    if (current.rows.length >= MAX_DETAIL_ROWS) return;
+    if (current.rows.length >= MAX_ROWS) return;
     patch({ rows: [...current.rows, { text: "", amount: "" }] });
   }
 
@@ -555,8 +644,41 @@ export function AddVoucherPage({
     setActive(1);
   }
 
+  async function handleSignatureFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      setSignError("Sirf image file (PNG ya JPG) upload karo.");
+      return;
+    }
+
+    setSignBusy(true);
+    setSignError("");
+    try {
+      const png = await makeTransparentSignature(file);
+      if (!writeSignature(png)) {
+        setSignError("Signature browser me save nahi ho paya (storage band ya full hai).");
+      }
+    } catch (error) {
+      setSignError(
+        error instanceof Error && error.message === "empty"
+          ? "Signature nahi mila. Safed kagaz par pen se kiye signature ki saaf photo upload karo."
+          : "Image process nahi ho payi. Dusri photo try karo.",
+      );
+    } finally {
+      setSignBusy(false);
+    }
+  }
+
+  function removeSignature() {
+    setSignError("");
+    writeSignature(null);
+  }
+
   return (
-    <div className="content-area">
+    <div className={`content-area ${FONT_VARS}`}>
       <header className="page-head">
         <div>
           <div className="eyebrow">Finance</div>
@@ -656,34 +778,28 @@ export function AddVoucherPage({
 
           <div className="vc-sub-row">
             <h3 className="vc-sub">Details &amp; amounts</h3>
-            <span className="vc-hint">
-              Total: Rs. {currentTotal.rupees}.{currentTotal.paise}
-            </span>
+            <span className="vc-hint">Total apne aap judta hai</span>
           </div>
           <div className="vc-rows">
             {current.rows.map((row, index) => (
               <div className="vc-rowedit" key={index}>
                 <textarea
                   aria-label={`Details line ${index + 1}`}
-                  placeholder={`Line ${index + 1}`}
+                  placeholder={`Details ${index + 1}`}
                   rows={2}
                   value={row.text}
-                  onChange={(event) =>
-                    patchRow(index, { text: event.target.value })
-                  }
+                  onChange={(event) => patchRow(index, { text: event.target.value })}
                 />
                 <input
-                  aria-label={`Amount ${index + 1}`}
                   type="number"
                   min="0"
                   max="1000000000"
                   step="0.01"
                   inputMode="decimal"
-                  placeholder="Rs."
+                  aria-label={`Amount ${index + 1}`}
+                  placeholder="Amount"
                   value={row.amount}
-                  onChange={(event) =>
-                    patchRow(index, { amount: event.target.value })
-                  }
+                  onChange={(event) => patchRow(index, { amount: event.target.value })}
                 />
                 <button
                   className="vc-x"
@@ -697,8 +813,8 @@ export function AddVoucherPage({
             ))}
           </div>
           <p className="vc-hint">
-            Max {MAX_DETAIL_ROWS} rows. Har row ka apna amount, total automatic
-            judega.
+            Max {MAX_ROWS} rows. Reason bahut lamba na likho, warna voucher ki
+            height badh jayegi.
           </p>
 
           <div className="vc-grid vc-grid-gap">
@@ -718,114 +834,88 @@ export function AddVoucherPage({
             </label>
           </div>
 
-          {/* ---------------- Signatures ---------------- */}
-          <div className="vc-sub-row">
-            <h3 className="vc-sub">Approved by signature</h3>
-            <button
-              className="vc-btn vc-btn-ghost vc-btn-sm"
-              type="button"
-              disabled={signBusy}
-              onClick={() => fileRef.current?.click()}
-            >
-              <Upload size={14} />
-              {signBusy ? "Processing..." : "Upload"}
-            </button>
+          {/* ---------- Approved by signature ---------- */}
+          <div className="vc-sign-box">
+            <div className="vc-sign-head">
+              <strong>Approved by signature</strong>
+              <label className="vc-check">
+                <input
+                  type="checkbox"
+                  checked={current.showSignature}
+                  onChange={(event) => patch({ showSignature: event.target.checked })}
+                />
+                Is voucher me lagao
+              </label>
+            </div>
+
+            {signature ? (
+              <div className="vc-sign-saved">
+                <div className="vc-sign-thumb">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={signature} alt="Saved signature" />
+                </div>
+                <div className="vc-sign-btns">
+                  <button
+                    type="button"
+                    className="vc-btn vc-btn-ghost"
+                    disabled={signBusy}
+                    onClick={() => fileRef.current?.click()}
+                  >
+                    <Upload size={15} />
+                    Change
+                  </button>
+                  <button
+                    type="button"
+                    className="vc-btn vc-btn-ghost"
+                    onClick={removeSignature}
+                  >
+                    <Trash2 size={15} />
+                    Clear
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="vc-btn vc-btn-ghost vc-wide-btn"
+                disabled={signBusy}
+                onClick={() => fileRef.current?.click()}
+              >
+                <Upload size={16} />
+                {signBusy ? "Processing..." : "Upload signature"}
+              </button>
+            )}
+
             <input
               ref={fileRef}
+              className="vc-file"
               type="file"
               accept="image/*"
-              hidden
               onChange={handleSignatureFile}
             />
+            {signError && <p className="vc-warn">{signError}</p>}
+           
           </div>
 
-          {signError && <p className="vc-error">{signError}</p>}
-
-          {signatures.length === 0 ? (
-            <p className="vc-hint">
-              Signature ki photo upload karo, background apne aap hat jayega.
-              Pehli signature default ban jayegi aur sab vouchers me lagegi.
-            </p>
-          ) : (
-            <>
-              <div className="vc-signs">
-                {signatures.map((sign) => (
-                  <div
-                    className={`vc-sign${
-                      sign.id === defaultSignId ? " is-default" : ""
-                    }`}
-                    key={sign.id}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={sign.src} alt={sign.name} />
-                    <div className="vc-sign-meta">
-                      <span title={sign.name}>{sign.name}</span>
-                      <div className="vc-sign-actions">
-                        <button
-                          type="button"
-                          className="vc-x vc-x-sm"
-                          title="Default banao"
-                          aria-label="Set as default"
-                          disabled={sign.id === defaultSignId}
-                          onClick={() => setDefaultSignId(sign.id)}
-                        >
-                          <Star
-                            size={15}
-                            fill={sign.id === defaultSignId ? "currentColor" : "none"}
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          className="vc-x vc-x-sm"
-                          title="Delete"
-                          aria-label="Delete signature"
-                          onClick={() => removeSignature(sign.id)}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <label className="vc-field vc-grid-gap">
-                <span>
-                  <PenLine size={12} style={{ verticalAlign: "-1px" }} /> Voucher{" "}
-                  {active + 1} ke liye signature
-                </span>
-                <select
-                  className="vc-select"
-                  value={current.signatureId ?? "default"}
-                  onChange={(event) =>
-                    patch({
-                      signatureId:
-                        event.target.value === "default"
-                          ? null
-                          : event.target.value,
-                    })
-                  }
+          {/* ---------- Text style ---------- */}
+          <div className="vc-style">
+            <span className="vc-style-label">Text style</span>
+            <div className="vc-seg" role="group" aria-label="Text style">
+              {TEXT_STYLES.map((style) => (
+                <button
+                  key={style.id}
+                  type="button"
+                  className={`vc-seg-btn vc-seg-${style.id}${
+                    textStyle === style.id ? " is-active" : ""
+                  }`}
+                  aria-pressed={textStyle === style.id}
+                  onClick={() => setTextStyle(style.id)}
                 >
-                  <option value="default">Default (automatic)</option>
-                  {signatures.map((sign) => (
-                    <option key={sign.id} value={sign.id}>
-                      {sign.name}
-                    </option>
-                  ))}
-                  <option value="none">Koi signature nahi</option>
-                </select>
-              </label>
-            </>
-          )}
-
-          <label className="vc-check vc-grid-gap">
-            <input
-              type="checkbox"
-              checked={handwriting}
-              onChange={(event) => setHandwriting(event.target.checked)}
-            />
-            Handwriting-style text
-          </label>
+                  {style.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div className="vc-actions">
             {active === 0 ? (
@@ -851,7 +941,7 @@ export function AddVoucherPage({
             <button
               className="vc-btn vc-btn-ghost"
               type="button"
-              disabled={current.rows.length >= MAX_DETAIL_ROWS}
+              disabled={current.rows.length >= MAX_ROWS}
               onClick={addRow}
             >
               <CirclePlus size={16} />
@@ -901,8 +991,8 @@ export function AddVoucherPage({
             >
               <VoucherSheet
                 vouchers={vouchers}
-                handwriting={handwriting}
-                resolveSignature={resolveSignature}
+                textStyle={textStyle}
+                signature={signature}
                 active={active}
                 onSelect={setActive}
               />
@@ -917,11 +1007,11 @@ export function AddVoucherPage({
 
       {portalReady &&
         createPortal(
-          <div className="vc-print-portal">
+          <div className={`vc-print-portal ${FONT_VARS}`}>
             <VoucherSheet
               vouchers={vouchers}
-              handwriting={handwriting}
-              resolveSignature={resolveSignature}
+              textStyle={textStyle}
+              signature={signature}
             />
           </div>,
           document.body,
