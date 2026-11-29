@@ -7,7 +7,7 @@ export type Permission =
   | "attendance.unlock" | "advances.read" | "advances.write" | "salary.read" | "salary.generate"
   | "advances.approve" | "salary.adjust" | "salary.approve" | "salary.pay" | "settings.manage" | "access.manage"
   | "reports.export" | "audit.read" | "uniforms.manage" | "about.read"
-  | "employees.shift.manage" | "employees.face.manage";
+  | "employees.shift.manage" | "employees.face.manage" | "face.reports.read";
 
 export interface UserDocument {
   _id: ObjectId;

@@ -12,7 +12,7 @@ export default async function FaceAttendanceLogPage() {
 }
 
 async function AuthorizedFaceAttendanceLogPage() {
-  const actor = await requireActor("employees.read");
+  const actor = await requireActor("face.reports.read");
   return (
     <FaceAttendanceLogReport
       canEditClockOut={

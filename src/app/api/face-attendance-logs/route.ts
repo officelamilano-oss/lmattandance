@@ -2,7 +2,7 @@ import ExcelJS from "exceljs";
 import { ObjectId } from "mongodb";
 import { connection, NextResponse } from "next/server";
 import { apiError } from "@/lib/http";
-import { getActor, assertOutletAccess } from "@/lib/permissions";
+import { getActor, assertOutletAccess, hasPermission } from "@/lib/permissions";
 import { getDb } from "@/lib/mongodb";
 import type {
   EmployeeDocument,
@@ -50,10 +50,7 @@ export async function GET(request: Request) {
         { error: "Authentication required." },
         { status: 401 },
       );
-    if (
-      actor.role !== "MAIN_ADMIN" &&
-      !actor.permissions.includes("employees.read")
-    )
+    if (!hasPermission(actor, "face.reports.read"))
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
 
     const url = new URL(request.url);

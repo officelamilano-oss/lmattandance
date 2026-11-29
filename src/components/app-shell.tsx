@@ -37,7 +37,7 @@ const navigation: Array<{ href: string; label: string; icon: typeof LayoutDashbo
   { href: "/outlets", label: "Outlets", icon: Building2, permission: "outlets.manage" },
   { href: "/access", label: "User management", icon: ShieldCheck, permission: "access.manage" },
   { href: "/reports", label: "Reports & exports", icon: FileSpreadsheet, permission: "reports.export" },
-  { href: "/face-log", label: "Face Attendance Reports", icon: Activity, permission: "employees.read" },
+  { href: "/face-log", label: "Face Attendance Reports", icon: Activity, permission: "face.reports.read" },
   { href: "/add-voucher", label: "Add Voucher", icon: Receipt, permission: "reports.export" },
   { href: "/active-logs", label: "Active logs", icon: ClipboardList, permission: "audit.read" },
   { href: "/settings", label: "Settings", icon: Settings2, permission: "settings.manage" },

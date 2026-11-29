@@ -23,10 +23,7 @@ export const designationPermissionGroups: Array<{
   {
     title: "Employees",
     permissions: [
-      {
-        value: "employees.read",
-        label: "View employees and Face Attendance Reports",
-      },
+      { value: "employees.read", label: "View employees" },
       { value: "employees.create", label: "Add employees" },
       { value: "employees.update", label: "Edit employees" },
       { value: "employees.deactivate", label: "Deactivate employees" },
@@ -61,6 +58,12 @@ export const designationPermissionGroups: Array<{
   {
     title: "Reports",
     permissions: [{ value: "reports.export", label: "View and export reports" }],
+  },
+  {
+    title: "Face attendance",
+    permissions: [
+      { value: "face.reports.read", label: "View Face Attendance Reports" },
+    ],
   },
   {
     title: "About Us",

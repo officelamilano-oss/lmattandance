@@ -4,7 +4,7 @@ import { z } from "zod";
 import { writeAudit } from "@/lib/audit";
 import { apiError, assertSameOrigin } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
-import { getActor, assertOutletAccess } from "@/lib/permissions";
+import { getActor, assertOutletAccess, hasPermission } from "@/lib/permissions";
 import type { FaceAttendanceLogDocument } from "@/lib/models";
 
 const editClockOutSchema = z.object({
@@ -24,6 +24,8 @@ export async function PATCH(
         { error: "Authentication required." },
         { status: 401 },
       );
+    if (!hasPermission(actor, "face.reports.read"))
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     if (
       actor.role !== "MAIN_ADMIN" &&
       !(
