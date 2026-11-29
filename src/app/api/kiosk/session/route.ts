@@ -36,10 +36,11 @@ export async function GET(request: Request) {
       code: outlet.code,
       name: outlet.name,
     }));
+    const canManageFace = hasPermission(actor, "employees.face.manage");
 
     const requestedOutlet = new URL(request.url).searchParams.get("outletId");
     if (!requestedOutlet)
-      return NextResponse.json({ outlets: outletOptions });
+      return NextResponse.json({ outlets: outletOptions, canManageFace });
     if (
       requestedOutlet !== "all" &&
       !/^[a-f\d]{24}$/i.test(requestedOutlet)
@@ -63,7 +64,11 @@ export async function GET(request: Request) {
         { status: 403 },
       );
     if (!selectedOutlets.length)
-      return NextResponse.json({ outlets: outletOptions, employees: [] });
+      return NextResponse.json({
+        outlets: outletOptions,
+        employees: [],
+        canManageFace,
+      });
 
     const selectedOutletIds = selectedOutlets.map((outlet) => outlet._id);
     const faceTemplates = await db
@@ -73,40 +78,33 @@ export async function GET(request: Request) {
         { projection: { employeeId: 1, outletId: 1 } },
       )
       .toArray();
-    const enrolledEmployeeIds = [
-      ...new Map(
-        faceTemplates.map((template) => [
-          template.employeeId.toHexString(),
-          template.employeeId,
-        ]),
-      ).values(),
-    ];
-    const employees = enrolledEmployeeIds.length
-      ? await db
-          .collection<EmployeeDocument>("employees")
-          .find(
-            {
-              _id: { $in: enrolledEmployeeIds },
-              outletId: { $in: selectedOutletIds },
-              active: true,
-            },
-            {
-              projection: {
-                employeeCode: 1,
-                fullName: 1,
-                outletId: 1,
-              },
-            },
-          )
-          .sort({ fullName: 1 })
-          .toArray()
-      : [];
+    const enrolledEmployeeIds = new Set(
+      faceTemplates.map((template) => template.employeeId.toHexString()),
+    );
+    const employees = await db
+      .collection<EmployeeDocument>("employees")
+      .find(
+        {
+          outletId: { $in: selectedOutletIds },
+          active: true,
+        },
+        {
+          projection: {
+            employeeCode: 1,
+            fullName: 1,
+            outletId: 1,
+          },
+        },
+      )
+      .sort({ fullName: 1 })
+      .toArray();
     const outletById = new Map(
       selectedOutlets.map((outlet) => [outlet._id.toHexString(), outlet]),
     );
 
     return NextResponse.json({
       outlets: outletOptions,
+      canManageFace,
       employees: employees.map((employee) => {
         const outlet = outletById.get(employee.outletId.toHexString());
         if (!outlet)
@@ -118,6 +116,7 @@ export async function GET(request: Request) {
           outletId: employee.outletId.toHexString(),
           outletCode: outlet.code,
           outletName: outlet.name,
+          enrolled: enrolledEmployeeIds.has(employee._id.toHexString()),
         };
       }),
     });

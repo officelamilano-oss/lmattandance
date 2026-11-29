@@ -8737,6 +8737,8 @@
     canExport = false,
     exportBusy = null,
     onExport,
+    externalLoading = false,
+    loadingLabel = "Updating attendance report",
     title,
     description,
   }: {
@@ -8750,6 +8752,8 @@
     outlets?: Outlet[];
     canExport?: boolean;
     exportBusy?: ExportFormat | null;
+    externalLoading?: boolean;
+    loadingLabel?: string;
     onExport?: (
       format: ExportFormat,
       filters: {
@@ -8782,7 +8786,8 @@
     const rows = providedRows ?? report.rows;
     const employees = report.employees;
     const uniformItems = providedUniformItems ?? report.uniformItems;
-    const isFetching = hasLocalFilters && report.isFetching;
+    const isFetching =
+      externalLoading || (hasLocalFilters && report.isFetching);
     const error = hasLocalFilters ? report.error : "";
     const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
     const currentPage = Math.min(page, pageCount);
@@ -9203,7 +9208,7 @@
           {isFetching && (
             <div className="dashboard-report-loading" role="status">
               <RefreshSpinner />
-              Updating attendance report
+              {loadingLabel}
             </div>
           )}
           {error && (
@@ -9715,44 +9720,45 @@
           </div>
         </section>
         {kind === "attendance" && (
-          <div
-            className="reports-attendance-results"
-            aria-busy={employeeReport.isFetching}
-          >
-              {selectedOutletIds.length === 0 && (
-                <p className="sub-cell" role="status">
-                  Select at least one outlet to preview or export a report.
-                </p>
-              )}
-              {employeeReport.canReadSalary && (
-                <p className="sub-cell">
-                  Payable shows live accrued salary from submitted attendance for
-                  the selected dates. Missing or unsubmitted days are not treated
-                  as absences.
-                </p>
-              )}
-              <AttendanceTrendChart
-                rows={
-                  selectedOutletIds.length > 0 ? employeeReport.rows : []
-                }
-                from={from}
-                to={to}
-              />
-              <EmployeeAttendanceTable
-                rows={
-                  selectedOutletIds.length > 0 ? employeeReport.rows : []
-                }
-                uniformItems={employeeReport.uniformItems}
-                canReadSalary={employeeReport.canReadSalary}
-                title="Employee-wise attendance"
-                description={`${formatDate(from)} to ${formatDate(to)} · Counts, status dates, and salary details when permitted.`}
-              />
-            {employeeReport.isFetching && (
-              <div className="dashboard-report-loading" role="status">
-                <RefreshSpinner />
-                Updating attendance report
-              </div>
+          <div className="reports-attendance-results">
+            {selectedOutletIds.length === 0 && (
+              <p className="sub-cell" role="status">
+                Select at least one outlet to preview or export a report.
+              </p>
             )}
+            {employeeReport.canReadSalary && (
+              <p className="sub-cell">
+                Payable shows live accrued salary from submitted attendance for
+                the selected dates. Missing or unsubmitted days are not treated
+                as absences.
+              </p>
+            )}
+            <AttendanceTrendChart
+              rows={
+                selectedOutletIds.length > 0 ? employeeReport.rows : []
+              }
+              from={from}
+              to={to}
+              loadingIndicator={
+                employeeReport.isFetching ? (
+                  <div className="dashboard-report-loading" role="status">
+                    <RefreshSpinner />
+                    Updating attendance trend
+                  </div>
+                ) : null
+              }
+            />
+            <EmployeeAttendanceTable
+              rows={
+                selectedOutletIds.length > 0 ? employeeReport.rows : []
+              }
+              uniformItems={employeeReport.uniformItems}
+              canReadSalary={employeeReport.canReadSalary}
+              externalLoading={employeeReport.isFetching}
+              loadingLabel="Updating employee-wise attendance"
+              title="Employee-wise attendance"
+              description={`${formatDate(from)} to ${formatDate(to)} · Counts, status dates, and salary details when permitted.`}
+            />
           </div>
         )}
       </div>

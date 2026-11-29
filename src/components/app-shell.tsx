@@ -10,7 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Activity, ArrowRight, Banknote, Bell, BookOpen, Building2, CalendarDays, ClipboardList, FileSpreadsheet, Fingerprint, House, LayoutDashboard, LogOut, Menu, Moon, Settings2, ShieldCheck, Sun, Users, Wallet, X, HandCoins, Shirt } from "lucide-react";
+import { Activity, ArrowRight, Banknote, Bell, BookOpen, Building2, CalendarDays, ClipboardList, FileSpreadsheet, Fingerprint, House, LayoutDashboard, LogOut, Menu, Moon, Receipt, Settings2, ShieldCheck, Sun, Users, Wallet, X, HandCoins, Shirt } from "lucide-react";
 import type { Permission, UserRole } from "@/lib/models";
 import type { AdvanceView, WorkspaceData } from "@/lib/ui-types";
 import { clientRequestCache } from "@/lib/client-request-cache";
@@ -38,6 +38,7 @@ const navigation: Array<{ href: string; label: string; icon: typeof LayoutDashbo
   { href: "/access", label: "User management", icon: ShieldCheck, permission: "access.manage" },
   { href: "/reports", label: "Reports & exports", icon: FileSpreadsheet, permission: "reports.export" },
   { href: "/face-log", label: "Face Attendance Reports", icon: Activity, permission: "employees.read" },
+  { href: "/add-voucher", label: "Add Voucher", icon: Receipt, permission: "reports.export" },
   { href: "/active-logs", label: "Active logs", icon: ClipboardList, permission: "audit.read" },
   { href: "/settings", label: "Settings", icon: Settings2, permission: "settings.manage" },
   { href: "/about", label: "About Us", icon: BookOpen, permission: "about.read" },

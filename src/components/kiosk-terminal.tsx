@@ -39,6 +39,7 @@ type KioskEmployee = {
   outletId: string;
   outletCode: string;
   outletName: string;
+  enrolled: boolean;
 };
 
 class KioskRequestError extends Error {
@@ -72,6 +73,7 @@ export function KioskTerminal() {
   const cameraDialogRef = useRef<HTMLElement>(null);
   const [authorized, setAuthorized] = useState(false);
   const [sessionLoading, setSessionLoading] = useState(true);
+  const [canManageFace, setCanManageFace] = useState(false);
   const [outlets, setOutlets] = useState<KioskOutlet[]>([]);
   const [selectedOutletId, setSelectedOutletId] = useState("all");
   const [employees, setEmployees] = useState<KioskEmployee[]>([]);
@@ -79,6 +81,9 @@ export function KioskTerminal() {
   const [employeeSearch, setEmployeeSearch] = useState("");
   const [selectedEmployee, setSelectedEmployee] =
     useState<KioskEmployee | null>(null);
+  const [isEnrollmentMode, setIsEnrollmentMode] = useState(false);
+  const [consentConfirmed, setConsentConfirmed] = useState(false);
+  const [enrollmentBusy, setEnrollmentBusy] = useState(false);
   const [recognizedEmployee, setRecognizedEmployee] =
     useState<Identification["employee"] | null>(null);
   const [cameraReady, setCameraReady] = useState(false);
@@ -87,6 +92,7 @@ export function KioskTerminal() {
   const [cameraStartRequest, setCameraStartRequest] = useState(0);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [warning, setWarning] = useState("");
   const [message, setMessage] = useState("Choose an employee to start.");
   const visibleEmployees = useMemo(
     () =>
@@ -110,11 +116,15 @@ export function KioskTerminal() {
             "Sign in to the workspace with attendance access to use the kiosk.",
             response.status,
           );
-        return (await responseJson(response)) as { outlets: KioskOutlet[] };
+        return (await responseJson(response)) as {
+          outlets: KioskOutlet[];
+          canManageFace: boolean;
+        };
       })
       .then((result) => {
         if (!active) return;
         setOutlets(result.outlets);
+        setCanManageFace(result.canManageFace);
         setAuthorized(true);
         setMessage("Choose an outlet and employee to start the face scan.");
       })
@@ -159,7 +169,7 @@ export function KioskTerminal() {
           setError(
             caught instanceof Error
               ? caught.message
-              : "Unable to load enrolled employees.",
+              : "Unable to load employees.",
           );
       })
       .finally(() => {
@@ -178,6 +188,8 @@ export function KioskTerminal() {
     setAutoStartCamera(false);
     setRecognizedEmployee(null);
     setSelectedEmployee(null);
+    setIsEnrollmentMode(false);
+    setConsentConfirmed(false);
     setMessage("Choose another employee to start.");
     window.requestAnimationFrame(() => scanOpenerRef.current?.focus());
   }, []);
@@ -188,6 +200,8 @@ export function KioskTerminal() {
     setCameraReady(false);
     setAutoStartCamera(false);
     setSelectedEmployee(null);
+    setIsEnrollmentMode(false);
+    setConsentConfirmed(false);
     setRecognizedEmployee(null);
     setSelectedOutletId(outletId);
     setEmployees([]);
@@ -196,6 +210,12 @@ export function KioskTerminal() {
   }
 
   function selectEmployee(employee: KioskEmployee, opener: HTMLElement) {
+    if (!employee.enrolled && !canManageFace) {
+      setWarning(
+        `${employee.name} is not enrolled for face attendance. Ask a manager to enroll them.`,
+      );
+      return;
+    }
     stopFaceCamera(streamRef.current);
     streamRef.current = null;
     setCameraReady(false);
@@ -203,11 +223,67 @@ export function KioskTerminal() {
     scanOpenerRef.current = opener;
     setError("");
     setSuccess("");
+    setWarning(
+      employee.enrolled
+        ? ""
+        : "This employee is not enrolled. Confirm their consent in the camera window to enroll.",
+    );
+    setIsEnrollmentMode(!employee.enrolled);
+    setConsentConfirmed(false);
     setSelectedEmployee(employee);
     setRecognizedEmployee(null);
-    setMessage(`Opening camera for ${employee.name}…`);
+    setMessage(
+      employee.enrolled
+        ? `Opening camera for ${employee.name}…`
+        : `Starting face enrollment for ${employee.name}…`,
+    );
     setAutoStartCamera(true);
     setCameraStartRequest((request) => request + 1);
+  }
+
+  async function enrollSelectedEmployee() {
+    if (!selectedEmployee || !isEnrollmentMode) return;
+    if (!consentConfirmed) {
+      setError("Confirm the employee's consent before enrolling.");
+      return;
+    }
+    const video = videoRef.current;
+    if (!video || !cameraReady) {
+      setError("Start the camera before capturing a face template.");
+      return;
+    }
+
+    setEnrollmentBusy(true);
+    setError("");
+    try {
+      const descriptor = await getFaceDescriptor(video, false);
+      const response = await fetch(
+        `/api/employees/${selectedEmployee.id}/face`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ descriptor, consentConfirmed: true }),
+        },
+      );
+      await responseJson(response);
+      setEmployees((current) =>
+        current.map((employee) =>
+          employee.id === selectedEmployee.id
+            ? { ...employee, enrolled: true }
+            : employee,
+        ),
+      );
+      setSuccess(
+        `${selectedEmployee.name} is enrolled. Select them again to record attendance.`,
+      );
+      stopScan();
+    } catch (caught) {
+      setError(
+        caught instanceof Error ? caught.message : "Unable to enroll face.",
+      );
+    } finally {
+      setEnrollmentBusy(false);
+    }
   }
 
   useEffect(() => {
@@ -286,7 +362,13 @@ export function KioskTerminal() {
   ]);
 
   useEffect(() => {
-    if (!authorized || !cameraReady || !selectedEmployee) return;
+    if (
+      !authorized ||
+      !cameraReady ||
+      !selectedEmployee ||
+      isEnrollmentMode
+    )
+      return;
     let active = true;
 
     async function identify(descriptor: number[]) {
@@ -416,7 +498,7 @@ export function KioskTerminal() {
     return () => {
       active = false;
     };
-  }, [authorized, cameraReady, selectedEmployee]);
+  }, [authorized, cameraReady, isEnrollmentMode, selectedEmployee]);
 
   return (
     <>
@@ -442,7 +524,7 @@ export function KioskTerminal() {
           <div className="panel-heading" aria-hidden="true">
             <div>
               <h2>Select employee</h2>
-              <p>Only active employees with registered faces are listed.</p>
+              <p>Active employees are listed by outlet. Not-enrolled employees are highlighted.</p>
             </div>
           </div>
           <div className="kiosk-selector-row" aria-hidden="true">
@@ -472,7 +554,10 @@ export function KioskTerminal() {
             <div className="panel-heading">
               <div>
                 <h2>Select employee</h2>
-                <p>Only active employees with registered faces are listed.</p>
+                <p>
+                  Active employees are listed by outlet. Not-enrolled employees
+                  are highlighted.
+                </p>
               </div>
             </div>
             {error && <p className="form-error" role="alert">{error}</p>}
@@ -565,13 +650,17 @@ export function KioskTerminal() {
             {employeesLoading ? (
               <div className="kiosk-loading-state" role="status">
                 <span className="kiosk-loading-spinner" aria-hidden="true" />
-                <span>Loading enrolled employees…</span>
+                <span>Loading employees…</span>
               </div>
             ) : visibleEmployees.length ? (
               <div className="kiosk-employee-list">
                 {visibleEmployees.map((employee) => (
                   <button
-                    className="kiosk-employee-option"
+                    className={
+                      employee.enrolled
+                        ? "kiosk-employee-option"
+                        : "kiosk-employee-option is-not-enrolled"
+                    }
                     key={employee.id}
                     type="button"
                     onClick={(event) =>
@@ -581,6 +670,13 @@ export function KioskTerminal() {
                     <Users size={17} aria-hidden="true" />
                     <span>
                       <strong>{employee.code} · {employee.name}</strong>
+                      {!employee.enrolled && (
+                        <small className="kiosk-enrollment-status">
+                          {canManageFace
+                            ? "Not enrolled · select to enroll"
+                            : "Not enrolled"}
+                        </small>
+                      )}
                       {selectedOutletId === "all" && (
                         <small>{employee.outletCode} · {employee.outletName}</small>
                       )}
@@ -590,7 +686,7 @@ export function KioskTerminal() {
               </div>
             ) : (
               <p className="kiosk-no-employees">
-                No enrolled employees available for this outlet.
+                No active employees available for this outlet.
               </p>
             )}
           </section>
@@ -599,6 +695,7 @@ export function KioskTerminal() {
       {success && (
         <AutoDismissNotice message={success} variant="success" />
       )}
+      {warning && <AutoDismissNotice message={warning} variant="warning" />}
     </main>
     {selectedEmployee &&
       createPortal(
@@ -666,8 +763,43 @@ export function KioskTerminal() {
               )}
               <p>{message}</p>
             </div>
+            {isEnrollmentMode && (
+              <div className="kiosk-enrollment-controls">
+                <p role="status">
+                  This employee is not enrolled yet. Confirm consent to create
+                  their face template.
+                </p>
+                <label className="kiosk-enrollment-consent">
+                  <input
+                    type="checkbox"
+                    checked={consentConfirmed}
+                    disabled={enrollmentBusy}
+                    onChange={(event) =>
+                      setConsentConfirmed(event.target.checked)
+                    }
+                  />
+                  <span>
+                    I confirm {selectedEmployee.name} was informed and gave
+                    explicit consent to face-based attendance, and can request
+                    deletion of this face template.
+                  </span>
+                </label>
+                <button
+                  className="button button-primary"
+                  type="button"
+                  disabled={
+                    !cameraReady || !consentConfirmed || enrollmentBusy
+                  }
+                  onClick={() => void enrollSelectedEmployee()}
+                >
+                  {enrollmentBusy ? "Capturing and enrolling…" : "Capture and enroll face"}
+                </button>
+              </div>
+            )}
             <small className="muted kiosk-camera-modal-note">
-              Your camera turns off after the face punch.
+              {isEnrollmentMode
+                ? "Camera frames stay in this browser. Only an encrypted face descriptor is stored; no photo or video is saved."
+                : "Your camera turns off after the face punch."}
             </small>
           </section>
         </div>,

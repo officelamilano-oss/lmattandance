@@ -1,6 +1,7 @@
 "use client";
 
 import { SlidersHorizontal } from "lucide-react";
+import type { ReactNode } from "react";
 import {
   Bar,
   BarChart,
@@ -110,10 +111,12 @@ export function AttendanceTrendChart({
   rows,
   from,
   to,
+  loadingIndicator,
 }: {
   rows: EmployeeAttendanceReportRow[];
   from: string;
   to: string;
+  loadingIndicator?: ReactNode;
 }) {
   const groupByMonth =
     (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
@@ -168,7 +171,7 @@ export function AttendanceTrendChart({
           </p>
         </div>
       </div>
-      <div className="chart-area">
+      <div className="chart-area" aria-busy={Boolean(loadingIndicator)}>
         {data.length ? (
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
@@ -268,6 +271,7 @@ export function AttendanceTrendChart({
         ) : (
           <Empty>No attendance data is available for this date range.</Empty>
         )}
+        {loadingIndicator}
       </div>
     </section>
   );

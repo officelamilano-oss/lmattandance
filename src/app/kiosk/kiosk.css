@@ -344,11 +344,52 @@
   background: var(--surface-2);
 }
 
+.kiosk-employee-option.is-not-enrolled {
+  border-color: var(--status-absent-label);
+  background: var(--status-absent-bg);
+}
+
+.kiosk-employee-option.is-not-enrolled strong,
+.kiosk-employee-option .kiosk-enrollment-status {
+  color: var(--status-absent-label);
+}
+
+.kiosk-enrollment-controls {
+  display: grid;
+  gap: 12px;
+  margin: 0 clamp(18px, 3vw, 28px) 18px;
+}
+
+.kiosk-enrollment-controls > p {
+  margin: 0;
+  color: var(--status-absent-label);
+}
+
+.kiosk-enrollment-consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.kiosk-enrollment-consent input {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
 @media (hover: hover) and (pointer: fine) {
   .kiosk-employee-option:hover {
     border-color: var(--accent);
     background: var(--surface-2);
     transform: translateY(-1px);
+  }
+
+  .kiosk-employee-option.is-not-enrolled:hover {
+    border-color: var(--status-absent-label);
+    background: var(--status-absent-bg);
   }
 }
 
@@ -547,6 +588,10 @@
   }
 
   .kiosk-identification {
+    margin: 0 16px 16px;
+  }
+
+  .kiosk-enrollment-controls {
     margin: 0 16px 16px;
   }
 

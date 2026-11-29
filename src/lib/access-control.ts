@@ -12,7 +12,10 @@ export const designationPermissionGroups: Array<{
     title: "Attendance",
     permissions: [
       { value: "attendance.read", label: "View attendance" },
-      { value: "attendance.write", label: "Mark attendance" },
+      {
+        value: "attendance.write",
+        label: "Mark attendance and use Face Attendance Kiosk",
+      },
       { value: "attendance.submit", label: "Submit and lock attendance" },
       { value: "attendance.unlock", label: "Unlock submitted attendance" },
     ],
@@ -20,7 +23,10 @@ export const designationPermissionGroups: Array<{
   {
     title: "Employees",
     permissions: [
-      { value: "employees.read", label: "View employees" },
+      {
+        value: "employees.read",
+        label: "View employees and Face Attendance Reports",
+      },
       { value: "employees.create", label: "Add employees" },
       { value: "employees.update", label: "Edit employees" },
       { value: "employees.deactivate", label: "Deactivate employees" },
@@ -39,7 +45,7 @@ export const designationPermissionGroups: Array<{
   {
     title: "Monthly salary",
     permissions: [
-      { value: "salary.read", label: "View salary and payroll" },
+      { value: "salary.read", label: "View salary, payroll and loans" },
       { value: "salary.generate", label: "Generate payroll" },
       { value: "salary.adjust", label: "Adjust payroll" },
       { value: "salary.approve", label: "Approve payroll" },
@@ -59,17 +65,6 @@ export const designationPermissionGroups: Array<{
   {
     title: "About Us",
     permissions: [{ value: "about.read", label: "View About Us" }],
-  },
-  {
-    title: "Face attendance",
-    permissions: [
-      { value: "attendance.write", label: "Use Face Attendance Kiosk" },
-      { value: "employees.read", label: "View Face Attendance Reports" },
-    ],
-  },
-  {
-    title: "Loans",
-    permissions: [{ value: "salary.read", label: "View loans" }],
   },
   {
     title: "Outlets",
