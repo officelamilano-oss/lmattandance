@@ -15695,3 +15695,21 @@ body:has(.mobile-scrim) {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+@media screen {
+  .main-column .content-area .page-head > div:first-child:not(:has(a, button, input, select)) {
+    display: none;
+  }
+
+  .main-column .content-area .page-head > div:first-child > :is(.eyebrow, h1, p) {
+    display: none;
+  }
+
+  .main-column .content-area .page-head:has(> div:only-child):not(:has(a, button, input, select)) {
+    display: none;
+  }
+
+  .main-column .content-area .page-head {
+    margin-bottom: 12px;
+  }
+}

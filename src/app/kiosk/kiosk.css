@@ -405,14 +405,26 @@
 }
 
 .kiosk-camera-modal {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
   width: min(100%, 900px);
   max-height: calc(100dvh - 48px);
-  overflow: auto;
+  margin-bottom: 0;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 18px;
   background: var(--surface);
   box-shadow: 0 24px 80px rgb(0 0 0 / 30%);
   animation: kiosk-modal-rise-in 180ms ease-out;
+}
+
+.kiosk-camera-modal-heading,
+.kiosk-camera-modal-error,
+.kiosk-identification,
+.kiosk-enrollment-controls,
+.kiosk-camera-modal-note {
+  flex: 0 0 auto;
 }
 
 .kiosk-camera-modal-heading {
@@ -440,13 +452,20 @@
 }
 
 .kiosk-camera-modal-preview {
-  padding: 18px clamp(18px, 3vw, 28px);
+  display: flex;
+  min-height: 0;
+  flex: 1 1 0;
+  flex-wrap: nowrap;
+  justify-content: center;
+  overflow: hidden;
+  padding: clamp(8px, 2vh, 18px) clamp(18px, 3vw, 28px);
 }
 
 .kiosk-camera-modal-preview video:not([hidden]) {
   width: min(100%, 640px);
-  max-height: min(54dvh, 520px);
+  max-height: 100%;
   margin-inline: auto;
+  object-fit: contain;
 }
 
 .kiosk-identification {
@@ -578,7 +597,7 @@
   }
 
   .kiosk-camera-modal-preview video:not([hidden]) {
-    max-height: 48dvh;
+    max-height: 100%;
   }
 
   .kiosk-camera-modal-error {
@@ -595,6 +614,33 @@
 
   .kiosk-camera-modal-note {
     margin: 0 16px 18px;
+  }
+}
+
+@media (max-height: 620px) {
+  .kiosk-camera-modal-heading {
+    padding-block: 10px;
+  }
+
+  .kiosk-camera-modal-error {
+    margin-top: 8px;
+  }
+
+  .kiosk-camera-modal-preview {
+    padding-block: 6px;
+  }
+
+  .kiosk-identification {
+    margin-bottom: 8px;
+  }
+
+  .kiosk-enrollment-controls {
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .kiosk-camera-modal-note {
+    margin-bottom: 8px;
   }
 }
 

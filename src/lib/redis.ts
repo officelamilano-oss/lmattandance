@@ -8,6 +8,8 @@ let client: RedisClient | undefined;
 let connection: Promise<RedisClient> | undefined;
 
 export async function getRedisClient(): Promise<RedisClient | null> {
+  if (process.env.REDIS_ENABLED?.trim().toLowerCase() === "false") return null;
+
   const url = process.env.REDIS_URL?.trim();
   if (!url) return null;
 

@@ -65,7 +65,7 @@ The app uses a local username/email and password sign-in backed by MongoDB. Admi
 
 ### Optional Redis
 
-Set `REDIS_URL` to the Redis connection URL from your provider in `.env.local` and the deployment environment. For Redis Cloud, open the database's **Connect** panel and use the URL from its Redis CLI command, removing the `redis-cli -u ` prefix. URL-encode special characters in the password. Keep this value server-side; do not use a `NEXT_PUBLIC_` prefix. Leaving it blank keeps the current application behavior unchanged. Verify the connection with `npm run redis:smoke`; the check writes and removes a temporary key.
+Set `REDIS_ENABLED=false` in `.env.local` to keep Redis disconnected. When you want to connect it, set `REDIS_ENABLED=true` and provide `REDIS_URL` from your provider. For Redis Cloud, open the database's **Connect** panel and use the URL from its Redis CLI command, removing the `redis-cli -u ` prefix. URL-encode special characters in the password. Keep this value server-side; do not use a `NEXT_PUBLIC_` prefix. If `REDIS_ENABLED` is unset, the existing behavior is preserved: Redis connects only when `REDIS_URL` is set. Verify a connection with `npm run redis:smoke`; the check writes and removes a temporary key.
 
 MongoDB remains the source of truth for attendance, employee, and payroll records. This connection setup does not move or cache application data.
 

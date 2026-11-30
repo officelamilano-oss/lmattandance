@@ -17,7 +17,7 @@
 
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  height: min(820px, calc(100dvh - 170px));
+  height: min(820px, calc(100dvh - 110px));
   min-height: 560px;
   overflow: hidden;
   border: 1px solid var(--nt-border);
@@ -697,7 +697,7 @@
 /* ---------- small screens ---------- */
 @media (max-width: 899px) {
   .nt-app {
-    height: calc(100dvh - 150px);
+    height: calc(100dvh - 100px);
     border-radius: 16px;
   }
 
