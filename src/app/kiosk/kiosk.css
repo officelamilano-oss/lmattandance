@@ -411,7 +411,8 @@
   width: min(100%, 900px);
   max-height: calc(100dvh - 48px);
   margin-bottom: 0;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 18px;
   background: var(--surface);
@@ -453,8 +454,8 @@
 
 .kiosk-camera-modal-preview {
   display: flex;
-  min-height: 0;
-  flex: 1 1 0;
+  min-height: clamp(120px, 22vh, 220px);
+  flex: 0 0 auto;
   flex-wrap: nowrap;
   justify-content: center;
   overflow: hidden;
@@ -463,7 +464,7 @@
 
 .kiosk-camera-modal-preview video:not([hidden]) {
   width: min(100%, 640px);
-  max-height: 100%;
+  height: clamp(120px, 22vh, 220px);
   margin-inline: auto;
   object-fit: contain;
 }

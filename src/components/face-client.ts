@@ -2,7 +2,7 @@
 
 type FaceApi = typeof import("@vladmandic/face-api");
 type FaceApiTfWithBackend = FaceApi["tf"] & {
-  setBackend(backend: "webgl" | "cpu"): Promise<boolean>;
+  setBackend(backend: "cpu"): Promise<boolean>;
   ready(): Promise<void>;
 };
 
@@ -21,43 +21,11 @@ function supportsBackendInitialization(
   );
 }
 
-function getWebGLUnavailableError() {
-  const canvas = document.createElement("canvas");
-  try {
-    const context =
-      canvas.getContext("webgl2") ?? canvas.getContext("webgl");
-    if (!context)
-      return new Error("WebGL is unavailable in this browser or device.");
-    context.getExtension("WEBGL_lose_context")?.loseContext();
-    return null;
-  } catch (error) {
-    return error instanceof Error
-      ? error
-      : new Error("WebGL could not be initialized.");
-  }
-}
-
 async function initializeFaceBackend(faceApi: FaceApi) {
   const tf = faceApi.tf;
   if (!supportsBackendInitialization(tf))
     throw new Error("TensorFlow.js backend initialization is unavailable.");
 
-  let webglError: unknown = getWebGLUnavailableError();
-  if (!webglError) {
-    try {
-      const webglReady = await tf.setBackend("webgl");
-      if (webglReady) {
-        await tf.ready();
-        return;
-      }
-      webglError = new Error("WebGL backend could not activate.");
-    } catch (error) {
-      webglError = error;
-    }
-  }
-
-  if (webglError)
-    console.info("Face recognition will use the CPU backend.", webglError);
   const cpuReady = await tf.setBackend("cpu");
   if (!cpuReady)
     throw new Error(
@@ -109,10 +77,22 @@ function wait(milliseconds: number) {
   return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
+async function waitForVideoFrame(video: HTMLVideoElement) {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0)
+      return;
+    await wait(100);
+  }
+  throw new Error(
+    "The camera is open but not sending a video frame. Check the camera preview and try again.",
+  );
+}
+
 export async function getFaceDescriptor(
   video: HTMLVideoElement,
   requireBlink: boolean,
 ) {
+  await waitForVideoFrame(video);
   const faceApi = await loadFaceApi();
   const options = new faceApi.TinyFaceDetectorOptions({
     inputSize: 224,
@@ -120,7 +100,8 @@ export async function getFaceDescriptor(
   });
   let sawOpenEyes = false;
   let sawBlink = false;
-  for (let attempt = 0; attempt < (requireBlink ? 36 : 1); attempt += 1) {
+  const maxAttempts = requireBlink ? 36 : 12;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
     const detection = await faceApi
       .detectSingleFace(video, options)
       .withFaceLandmarks()
@@ -137,7 +118,7 @@ export async function getFaceDescriptor(
       if (sawBlink && ratio > 0.22)
         return Array.from(detection.descriptor);
     }
-    if (requireBlink) await wait(200);
+    if (attempt < maxAttempts - 1) await wait(200);
   }
   throw new FaceScanError(
     requireBlink
