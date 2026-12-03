@@ -21,26 +21,43 @@ function supportsBackendInitialization(
   );
 }
 
+function getWebGLUnavailableError() {
+  const canvas = document.createElement("canvas");
+  try {
+    const context =
+      canvas.getContext("webgl2") ?? canvas.getContext("webgl");
+    if (!context)
+      return new Error("WebGL is unavailable in this browser or device.");
+    context.getExtension("WEBGL_lose_context")?.loseContext();
+    return null;
+  } catch (error) {
+    return error instanceof Error
+      ? error
+      : new Error("WebGL could not be initialized.");
+  }
+}
+
 async function initializeFaceBackend(faceApi: FaceApi) {
   const tf = faceApi.tf;
   if (!supportsBackendInitialization(tf))
     throw new Error("TensorFlow.js backend initialization is unavailable.");
 
-  let webglError: unknown;
-  try {
-    const webglReady = await tf.setBackend("webgl");
-    if (webglReady) {
-      await tf.ready();
-      return;
+  let webglError: unknown = getWebGLUnavailableError();
+  if (!webglError) {
+    try {
+      const webglReady = await tf.setBackend("webgl");
+      if (webglReady) {
+        await tf.ready();
+        return;
+      }
+      webglError = new Error("WebGL backend could not activate.");
+    } catch (error) {
+      webglError = error;
     }
-  } catch (error) {
-    webglError = error;
   }
 
-  console.warn(
-    "Face recognition WebGL backend unavailable; falling back to CPU.",
-    webglError ?? "WebGL backend could not activate.",
-  );
+  if (webglError)
+    console.info("Face recognition will use the CPU backend.", webglError);
   const cpuReady = await tf.setBackend("cpu");
   if (!cpuReady)
     throw new Error(
@@ -130,19 +147,52 @@ export async function getFaceDescriptor(
 }
 
 export async function startFaceCamera(video: HTMLVideoElement) {
+  if (!window.isSecureContext)
+    throw new Error(
+      "Camera access requires HTTPS or localhost. Open the app using a secure connection.",
+    );
   if (!navigator.mediaDevices?.getUserMedia)
     throw new Error("This browser does not support camera access.");
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: {
-      facingMode: "user",
-      width: { ideal: 640 },
-      height: { ideal: 480 },
-    },
-  });
-  video.srcObject = stream;
-  await video.play();
-  return stream;
+  let stream: MediaStream | null = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: "user",
+        width: { ideal: 640 },
+        height: { ideal: 480 },
+      },
+    });
+    video.srcObject = stream;
+    await video.play();
+    return stream;
+  } catch (error) {
+    for (const track of stream?.getTracks() ?? []) track.stop();
+    if (video.srcObject === stream) video.srcObject = null;
+
+    if (error instanceof DOMException) {
+      if (
+        error.name === "NotAllowedError" ||
+        error.name === "PermissionDeniedError" ||
+        error.name === "SecurityError"
+      )
+        throw new Error(
+          "Camera permission is blocked. Allow camera access for this site in your browser settings, then try again.",
+        );
+      if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError")
+        throw new Error("No camera was found. Connect a camera and try again.");
+      if (
+        error.name === "NotReadableError" ||
+        error.name === "TrackStartError" ||
+        error.name === "AbortError"
+      )
+        throw new Error(
+          "The camera is unavailable or already in use by another app. Close other camera apps and try again.",
+        );
+    }
+
+    throw error;
+  }
 }
 
 export function stopFaceCamera(stream: MediaStream | null) {
