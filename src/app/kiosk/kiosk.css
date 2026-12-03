@@ -431,7 +431,7 @@
 .kiosk-camera-modal-heading {
   align-items: center;
   gap: 16px;
-  padding: 22px clamp(18px, 3vw, 28px);
+  padding: 11px clamp(18px, 3vw, 28px);
 }
 
 .kiosk-camera-modal-heading > div {
@@ -464,7 +464,7 @@
 
 .kiosk-camera-modal-preview video:not([hidden]) {
   width: min(100%, 640px);
-  height: clamp(120px, 22vh, 220px);
+  height: clamp(120px, 100vh, 279px);
   margin-inline: auto;
   object-fit: contain;
 }
