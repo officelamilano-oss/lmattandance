@@ -7330,6 +7330,29 @@ tbody tr:nth-child(3) .dashboard-employee-avatar {
     margin-bottom: 18px
 }
 
+.employee-page-actions {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-width: 0
+}
+
+.employee-page-controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0
+}
+
+.employee-page-actions>.employee-create-section {
+    flex: 0 0 auto;
+    margin: 0;
+    white-space: nowrap
+}
+
 .employee-create-section>.button {
     min-height: 40px
 }
@@ -7345,6 +7368,26 @@ tbody tr:nth-child(3) .dashboard-employee-avatar {
 .employee-create-section>.draft-restored-note {
     display: inline-flex;
     margin-left: 12px
+}
+
+@media (max-width: 760px) {
+    .page-head:has(.employee-page-actions) {
+        align-items: stretch
+    }
+
+    .employee-page-actions {
+        width: 100%;
+        align-items: flex-start;
+        flex-wrap: wrap
+    }
+
+    .employee-page-controls {
+        width: 100%
+    }
+
+    .employee-page-actions>.employee-create-section {
+        margin-left: auto
+    }
 }
 
 .employee-modal-backdrop {

@@ -565,6 +565,7 @@
     const [attendanceSearchOpen, setAttendanceSearchOpen] = useState(false);
     const [attendancePage, setAttendancePage] = useState(1);
     const [page, setPage] = useState(1);
+    const [employeePageSize, setEmployeePageSize] = useState<number | "all">(25);
     const [salaryPage, setSalaryPage] = useState(1);
     const [salaryPageSize, setSalaryPageSize] = useState<number | "all">(20);
     const [salarySearch, setSalarySearch] = useState("");
@@ -630,7 +631,13 @@
         case "attendance":
           return JSON.stringify([date, attendanceOutletId, attendanceOutlets.length]);
         case "employees":
-          return JSON.stringify([page, debouncedSearch, selectedOutlet, user.role]);
+          return JSON.stringify([
+            page,
+            employeePageSize,
+            debouncedSearch,
+            selectedOutlet,
+            user.role,
+          ]);
         case "advances":
           return JSON.stringify([page, advanceStatus, selectedOutlet]);
         case "loans":
@@ -698,13 +705,43 @@
             commitData({});
           }
         }
-        if (section === "employees")
-          commitData(
-            await request<WorkspaceData>(
-              `/api/employees?page=${page}&pageSize=20&q=${encodeURIComponent(debouncedSearch)}${selectedOutlet ? `&outletId=${selectedOutlet}` : ""}${user.role === "MAIN_ADMIN" ? "&active=all" : ""}`,
-              { signal },
-            ),
+        if (section === "employees") {
+          const requestPageSize = employeePageSize === "all" ? 100 : employeePageSize;
+          const employeeParams = new URLSearchParams({
+            page: String(page),
+            pageSize: String(requestPageSize),
+            q: debouncedSearch,
+          });
+          if (selectedOutlet) employeeParams.set("outletId", selectedOutlet);
+          if (user.role === "MAIN_ADMIN") employeeParams.set("active", "all");
+
+          const firstPage = await request<WorkspaceData>(
+            `/api/employees?${employeeParams.toString()}`,
+            { signal },
           );
+          if (employeePageSize === "all") {
+            const pageCount = Math.ceil((firstPage.total ?? 0) / requestPageSize);
+            const remainingPages = await Promise.all(
+              Array.from({ length: Math.max(0, pageCount - 1) }, (_, index) => {
+                const pageParams = new URLSearchParams(employeeParams);
+                pageParams.set("page", String(index + 2));
+                return request<WorkspaceData>(
+                  `/api/employees?${pageParams.toString()}`,
+                  { signal },
+                );
+              }),
+            );
+            commitData({
+              ...firstPage,
+              employees: [firstPage, ...remainingPages].flatMap(
+                (result) => result.employees ?? [],
+              ),
+              page: 1,
+            });
+          } else {
+            commitData(firstPage);
+          }
+        }
         if (section === "advances") {
           const advanceParams = new URLSearchParams({ page: String(page) });
           if (selectedOutlet) advanceParams.set("outletId", selectedOutlet);
@@ -1110,6 +1147,7 @@
         onChange={(event) => {
           setSelectedOutlet(event.target.value);
           setSalaryPage(1);
+          if (section === "employees") setPage(1);
         }}
         aria-label="Select outlet"
       >
@@ -2783,34 +2821,36 @@
             title="Employees"
             description="Manage your team records and salary settings."
             action={
-              <div className="toolbar">
-                <label className="search-field">
-                  <Search size={16} />
-                  <input
-                    value={search}
-                    onChange={(event) => {
-                      setPage(1);
-                      setSearch(event.target.value);
-                    }}
-                    placeholder="Search employees"
+              <div className="employee-page-actions">
+                <div className="employee-page-controls">
+                  <label className="search-field">
+                    <Search size={16} />
+                    <input
+                      value={search}
+                      onChange={(event) => {
+                        setPage(1);
+                        setSearch(event.target.value);
+                      }}
+                      placeholder="Search employees"
+                    />
+                  </label>
+                  {toolbar}
+                </div>
+                {user.permissions.includes("employees.create") && (
+                  <EmployeeCreatePanel
+                    user={{ email: user.email, role: user.role }}
+                    outlets={employeeOutlets}
+                    initialOutletId={selectedOutlet}
+                    canManageDocuments={user.permissions.includes("employees.update")}
+                    canManageUniforms={user.permissions.includes("uniforms.manage")}
+                    canManageShift={user.permissions.includes("employees.shift.manage")}
+                    onCreated={reload}
                   />
-                </label>
-                {toolbar}
+                )}
               </div>
             }
           />
           <Notice error={error} success={success} refreshing={refreshing} />
-          {user.permissions.includes("employees.create") && (
-            <EmployeeCreatePanel
-              user={{ email: user.email, role: user.role }}
-              outlets={employeeOutlets}
-              initialOutletId={selectedOutlet}
-              canManageDocuments={user.permissions.includes("employees.update")}
-              canManageUniforms={user.permissions.includes("uniforms.manage")}
-              canManageShift={user.permissions.includes("employees.shift.manage")}
-              onCreated={reload}
-            />
-          )}
           {user.role === "MAIN_ADMIN" && (
             <EmployeeImportPanel
               outlets={activeOutlets}
@@ -2962,9 +3002,15 @@
               })}
               empty="No employees match this search."
               page={page}
-              pageSize={20}
+              pageSize={employeePageSize}
+              pageSizeOptions={[25, 50, 100]}
+              allPageSizeFirst
               total={data.total ?? 0}
               onPageChange={setPage}
+              onPageSizeChange={(nextPageSize) => {
+                setEmployeePageSize(nextPageSize);
+                setPage(1);
+              }}
             />
           )}
           {employeeToApprove && (
@@ -6904,6 +6950,7 @@
     page = 1,
     pageSize = 25,
     pageSizeOptions,
+    allPageSizeFirst = false,
     total,
     onPageChange,
     onPageSizeChange,
@@ -6919,6 +6966,7 @@
     page?: number;
     pageSize?: number | "all";
     pageSizeOptions?: readonly number[];
+    allPageSizeFirst?: boolean;
     total?: number;
     onPageChange?: (page: number) => void;
     onPageSizeChange?: (pageSize: number | "all") => void;
@@ -6987,12 +7035,13 @@
                     )
                   }
                 >
+                  {allPageSizeFirst && <option value="all">All</option>}
                   {pageSizeOptions?.map((size) => (
                     <option key={size} value={size}>
                       {size}
                     </option>
                   ))}
-                  <option value="all">All</option>
+                  {!allPageSizeFirst && <option value="all">All</option>}
                 </RoundedSelect>
               </label>
             )}
