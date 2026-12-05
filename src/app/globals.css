@@ -574,6 +574,17 @@ a {
     gap: 4px
 }
 
+.salary-table th:last-child {
+    min-width: 120px
+}
+
+.salary-actions-heading {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px
+}
+
 table {
     width: 100%;
     border-collapse: collapse;
@@ -11173,7 +11184,7 @@ tbody tr:nth-child(even):hover,
 :root {
     --interactive-hover-bg: color-mix(in srgb, var(--text) 15%, var(--surface));
     --interactive-hover-bg2: light-dark(#cb14170f, #ff000438);
-    --interactive-color2: light-dark(#777777, #d1d1d1);
+    --interactive-color2: light-dark(#272727, #d1d1d1);
     --interactive-hover-border: var(--border);
     --sidebar-hover-bg:color-mix(in srgb, var(--on-cherry) 10%, transparent);
     --active-nav-hover-bg: color-mix(in srgb, var(--cherry) 10%, var(--on-cherry));

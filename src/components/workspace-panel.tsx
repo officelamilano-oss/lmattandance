@@ -591,6 +591,9 @@
     const [newAccountProfile, setNewAccountProfile] = useState("");
     const [salaryGenerateEmployee, setSalaryGenerateEmployee] =
       useState<PayrollEmployeeView | null>(null);
+    const [salaryGenerateQueue, setSalaryGenerateQueue] = useState<
+      PayrollEmployeeView[]
+    >([]);
     const [salaryManageRecord, setSalaryManageRecord] =
       useState<SalaryView | null>(null);
     const [loanToEdit, setLoanToEdit] = useState<LoanView | null>(null);
@@ -1148,6 +1151,10 @@
           setSelectedOutlet(event.target.value);
           setSalaryPage(1);
           if (section === "employees") setPage(1);
+          if (section === "salary") {
+            setSalaryGenerateEmployee(null);
+            setSalaryGenerateQueue([]);
+          }
         }}
         aria-label="Select outlet"
       >
@@ -4406,6 +4413,10 @@
             employee.mobile,
           ),
       );
+      const eligibleSalaryGenerationEmployees =
+        ungeneratedPayrollEmployees.filter(
+          (employee) => !employee.hasLegacyPayroll,
+        );
       const salaryTotal =
         salaryRecords.length + ungeneratedPayrollEmployees.length;
       const salaryPageCount =
@@ -4437,6 +4448,7 @@
                   value={month}
                   onChange={(event) => {
                     setSalaryGenerateEmployee(null);
+                    setSalaryGenerateQueue([]);
                     setSalaryPage(1);
                     setMonth(event.target.value);
                   }}
@@ -4522,7 +4534,26 @@
                 "Actual deduction",
                 "Net payable",
                 "Status",
-                "Actions",
+                <div key="actions" className="salary-actions-heading">
+                  <span>Actions</span>
+                  {user.permissions.includes("salary.generate") && (
+                    <button
+                      type="button"
+                      className="button button-small"
+                      disabled={
+                        busy || eligibleSalaryGenerationEmployees.length === 0
+                      }
+                      onClick={() => {
+                        const queue = eligibleSalaryGenerationEmployees;
+                        if (!queue.length) return;
+                        setSalaryGenerateQueue(queue);
+                        setSalaryGenerateEmployee(queue[0]);
+                      }}
+                    >
+                      All Generate
+                    </button>
+                  )}
+                </div>,
               ]}
               rows={[
                 ...salaryRecords.map((record: SalaryView) => {
@@ -4745,13 +4776,15 @@
                     Not generated
                   </span>,
                   user.permissions.includes("salary.generate") &&
-                  employee.suggestedPeriodEnd &&
                   !employee.hasLegacyPayroll ? (
                     <button
                       key="generate"
                       className="button button-small"
                       disabled={busy}
-                      onClick={() => setSalaryGenerateEmployee(employee)}
+                      onClick={() => {
+                        setSalaryGenerateQueue([]);
+                        setSalaryGenerateEmployee(employee);
+                      }}
                     >
                       <Plus size={14} /> Generate
                     </button>
@@ -4780,10 +4813,19 @@
                 canApprove={user.permissions.includes("salary.approve")}
                 canDeductLoan={user.role === "MAIN_ADMIN"}
                 busy={busy}
-                onClose={() => setSalaryGenerateEmployee(null)}
+                onClose={() => {
+                  setSalaryGenerateEmployee(null);
+                  setSalaryGenerateQueue([]);
+                }}
                 onSubmit={async (payload) => {
                   const ok = await mutate("/api/payroll", payload);
-                  if (ok) setSalaryGenerateEmployee(null);
+                  if (ok) {
+                    const nextQueue = salaryGenerateQueue.length
+                      ? salaryGenerateQueue.slice(1)
+                      : [];
+                    setSalaryGenerateQueue(nextQueue);
+                    setSalaryGenerateEmployee(nextQueue[0] ?? null);
+                  }
                 }}
               />
             )}

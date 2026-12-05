@@ -60,6 +60,7 @@ type FolderView = "all" | "deleted" | string;
 type SaveState = "saved" | "saving" | "error";
 
 const STORE_KEY = "lm-notes-v1";
+const MIGRATION_KEY = "lm-notes-migration-v1";
 const CRED_KEY = "lm-notes-faceid-v1";
 const DEFAULT_FOLDER_ID = "notes";
 const DAY = 24 * 60 * 60 * 1000;
@@ -71,6 +72,19 @@ const getServerSnapshot = () => false;
 
 function getStoreKey(userId: string): string {
   return `${STORE_KEY}:${userId}`;
+}
+
+function getMigrationSourceId(userId: string): string {
+  const key = `${MIGRATION_KEY}:${userId}`;
+  try {
+    const existing = window.localStorage.getItem(key);
+    if (existing) return existing;
+    const sourceId = uid();
+    window.localStorage.setItem(key, sourceId);
+    return sourceId;
+  } catch {
+    return uid();
+  }
 }
 
 function getCredentialKey(userId: string): string {
@@ -88,7 +102,7 @@ function defaultStore(): Store {
   };
 }
 
-function loadStore(userId: string): Store {
+function loadLegacyStore(userId: string): Store {
   const fallback = defaultStore();
   try {
     const raw = window.localStorage.getItem(getStoreKey(userId));
@@ -114,18 +128,11 @@ function loadStore(userId: string): Store {
   }
 }
 
-function saveStore(userId: string, store: Store): boolean {
+function clearLegacyStore(userId: string) {
   try {
-    const notes = store.notes.filter(
-      (note) => note.deletedAt || note.locked || note.text.trim() !== "",
-    ); // khaali notes save nahi hote (iPhone jaisa)
-    window.localStorage.setItem(
-      getStoreKey(userId),
-      JSON.stringify({ version: 1, folders: store.folders, notes }),
-    );
-    return true;
-  } catch {
-    return false;
+    window.localStorage.removeItem(getStoreKey(userId));
+  } catch (error) {
+    console.error("Unable to remove migrated local notes.", error);
   }
 }
 
@@ -574,7 +581,10 @@ function NoteEditor({
 /* Notes app                                                           */
 /* ------------------------------------------------------------------ */
 function NotesApp({ userId }: { userId: string }) {
-  const [store, setStore] = useState<Store>(() => loadStore(userId));
+  const [store, setStore] = useState<Store>(defaultStore);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [folderView, setFolderView] = useState<FolderView>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -585,41 +595,122 @@ function NotesApp({ userId }: { userId: string }) {
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [now] = useState(() => Date.now());
   const storeRef = useRef(store);
+  const persistedStoreRef = useRef<Store | null>(null);
+  const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
-  /* ---------- AUTO-SAVE ---------- */
   useEffect(() => {
     storeRef.current = store;
   }, [store]);
 
-  // 1) har change ke 0.35s baad save
   useEffect(() => {
+    let cancelled = false;
+    async function loadSharedStore() {
+      setLoading(true);
+      setLoadError("");
+      try {
+        const sourceId = getMigrationSourceId(userId);
+        const response = await fetch(
+          `/api/notes?sourceId=${encodeURIComponent(sourceId)}`,
+          { cache: "no-store" },
+        );
+        const payload = (await response.json()) as {
+          error?: string;
+          store?: Store;
+          migrationNeeded?: boolean;
+        };
+        if (!response.ok || !payload.store)
+          throw new Error(payload.error ?? "Unable to load shared notes.");
+
+        let loadedStore = payload.store;
+        if (payload.migrationNeeded) {
+          const legacyStore = loadLegacyStore(userId);
+          const migrationResponse = await fetch("/api/notes", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ sourceId, store: legacyStore }),
+          });
+          const migrationPayload = (await migrationResponse.json()) as {
+            error?: string;
+            store?: Store;
+          };
+          if (!migrationResponse.ok || !migrationPayload.store)
+            throw new Error(
+              migrationPayload.error ?? "Unable to migrate your saved notes.",
+            );
+          loadedStore = migrationPayload.store;
+          clearLegacyStore(userId);
+        }
+        if (cancelled) return;
+        persistedStoreRef.current = loadedStore;
+        storeRef.current = loadedStore;
+        setStore(loadedStore);
+        setLoading(false);
+      } catch (error) {
+        if (cancelled) return;
+        setLoadError(
+          error instanceof Error ? error.message : "Unable to load shared notes.",
+        );
+        setLoading(false);
+      }
+    }
+    void loadSharedStore();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, loadAttempt]);
+
+  useEffect(() => {
+    if (loading || persistedStoreRef.current === store) return;
+    const targetStore = store;
     const timer = window.setTimeout(() => {
-      setSaveState(saveStore(userId, store) ? "saved" : "error");
+      setSaveState("saving");
+      const save = async () => {
+        const response = await fetch("/api/notes", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(targetStore),
+        });
+        const payload = (await response.json()) as { error?: string };
+        if (!response.ok)
+          throw new Error(payload.error ?? "Unable to save shared notes.");
+        persistedStoreRef.current = targetStore;
+        if (storeRef.current === targetStore) setSaveState("saved");
+      };
+      saveQueueRef.current = saveQueueRef.current.then(save, save).catch(() => {
+        if (storeRef.current === targetStore) setSaveState("error");
+      });
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [store, userId]);
+  }, [loading, store]);
 
-  // 2) page chhodte hi / tab change / app background / route change par turant save
   useEffect(() => {
     const flush = () => {
-      saveStore(userId, storeRef.current);
+      const pendingStore = storeRef.current;
+      if (loading || persistedStoreRef.current === pendingStore) return;
+      void fetch("/api/notes", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(pendingStore),
+        keepalive: true,
+      }).then((response) => {
+        if (!response.ok) setSaveState("error");
+        else persistedStoreRef.current = pendingStore;
+      }).catch(() => setSaveState("error"));
     };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") {
         flush();
-        setUnlocked(new Set()); // iPhone jaisa: bahar jate hi locked notes dobara lock
+        setUnlocked(new Set());
       }
     };
     window.addEventListener("pagehide", flush);
-    window.addEventListener("beforeunload", flush);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      flush(); // dusre page par jane par (component unmount)
+      flush();
       window.removeEventListener("pagehide", flush);
-      window.removeEventListener("beforeunload", flush);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [userId]);
+  }, [loading]);
 
   /* ---------- derived data ---------- */
   const folderName = (id: string) =>
@@ -674,6 +765,37 @@ function NotesApp({ userId }: { userId: string }) {
       : folderView === "deleted"
         ? "Recently Deleted"
         : folderName(folderView);
+
+  if (loading || loadError) {
+    return (
+      <div className="content-area">
+        <header className="page-head">
+          <div>
+            <div className="eyebrow">Workspace</div>
+            <h1>Notes</h1>
+            <p>
+              Shared with everyone signed in to this workspace; Face ID does not
+              encrypt note data.
+            </p>
+          </div>
+        </header>
+        {loadError ? (
+          <div role="alert">
+            <p>{loadError}</p>
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+            >
+              Retry
+            </button>
+          </div>
+        ) : (
+          <p>Loading shared notes...</p>
+        )}
+      </div>
+    );
+  }
 
   /* ---------- actions ---------- */
   function updateNote(id: string, patch: Partial<Note>) {
@@ -882,7 +1004,10 @@ function NotesApp({ userId }: { userId: string }) {
         <div>
           <div className="eyebrow">Workspace</div>
           <h1>Notes</h1>
-          <p>Apne notes likho. Ye isi account ke is browser mein save hote hain; device lock data encrypt nahi karta.</p>
+          <p>
+            Shared with everyone signed in to this workspace; Face ID does not
+            encrypt note data.
+          </p>
         </div>
       </header>
 
