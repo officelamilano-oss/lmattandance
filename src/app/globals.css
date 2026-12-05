@@ -541,11 +541,99 @@ a {
 .salary-table td:first-child {
     min-width: 270px;
     white-space: normal;
-    padding: 32px 0px 12px 20px;
+    padding: 14px 12px 14px 20px;
 }
 
 .salary-table td:first-child strong {
     white-space: nowrap
+}
+
+.salary-breakdown {
+    position: relative;
+    z-index: 1;
+    display: inline-block;
+    margin-top: 7px
+}
+
+.salary-breakdown[open] {
+    z-index: 20
+}
+
+.salary-breakdown summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 9px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--red) 7%, var(--surface));
+    color: var(--red);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    list-style: none;
+    cursor: pointer
+}
+
+.salary-breakdown summary::-webkit-details-marker {
+    display: none
+}
+
+.salary-breakdown summary::after {
+    content: "+";
+    font-size: 14px;
+    line-height: 1
+}
+
+.salary-breakdown[open] summary::after {
+    content: "−"
+}
+
+.salary-breakdown > dl {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: minmax(150px, 1fr) max-content;
+    gap: 0 18px;
+    width: min(520px, calc(100vw - 56px));
+    max-height: min(65vh, 560px);
+    overflow: auto;
+    margin: 0;
+    padding: 12px 16px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--shadow)
+}
+
+.salary-breakdown > dl dt,
+.salary-breakdown > dl dd {
+    min-width: 0;
+    margin: 0;
+    padding: 7px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+    font-size: 11px;
+    line-height: 1.35
+}
+
+.salary-breakdown > dl dt {
+    color: var(--muted)
+}
+
+.salary-breakdown > dl dd {
+    color: var(--ink);
+    font-weight: 600;
+    text-align: right;
+    white-space: normal
+}
+
+.salary-breakdown > dl dd .sub-cell {
+    color: var(--muted);
+    font-size: 10px;
+    text-align: right
 }
 
 .salary-table td:not(:first-child) {
