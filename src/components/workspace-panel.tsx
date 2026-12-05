@@ -2836,7 +2836,8 @@
                   </label>
                   {toolbar}
                 </div>
-                {user.permissions.includes("employees.create") && (
+                {(user.role === "MAIN_ADMIN" ||
+                  user.permissions.includes("employees.create")) && (
                   <EmployeeCreatePanel
                     user={{ email: user.email, role: user.role }}
                     outlets={employeeOutlets}
@@ -2862,6 +2863,7 @@
             <Loading />
           ) : (
             <DataTable
+              className="employee-table"
               headers={[
                 "Employee",
                 "Outlet",
