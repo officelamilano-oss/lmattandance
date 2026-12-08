@@ -10147,7 +10147,7 @@ textarea {
 }
 
 main .content-area :not(svg):not(path) {
-    color: #000000;
+    color: var(--ink);
 }
 
 body h1,
@@ -15994,12 +15994,14 @@ button.sidebar-collapse-button:hover:not(:disabled) {
   place-items: center;
   border: 0;
   border-radius: 12px;
-  background: linear-gradient(140deg, var(--cherry), var(--status-half));
+  background: linear-gradient(140deg, var(--cherry), var(--cherry-dark));
   color: var(--on-cherry) !important;
 }
 
-.sidebar-theme-button svg {
-  color: inherit;
+.sidebar-theme-button svg,
+.sidebar-theme-button svg * {
+  color: var(--on-cherry) !important;
+  stroke: currentColor !important;
 }
 
 .sidebar-logout-button {
@@ -16008,16 +16010,19 @@ button.sidebar-collapse-button:hover:not(:disabled) {
   align-items: center;
   gap: 9px;
   margin-top: 11px;
-  padding: 9px 2px 2px;
+  padding: 9px 10px;
   border: 0;
+  border-radius: 8px;
   background: transparent;
   color: var(--cherry) !important;
   font-size: 12px;
   text-align: left;
+  transition: background-color 0.18s ease, color 0.18s ease;
 }
 
-.sidebar-logout-button:hover {
-  color: var(--cherry-dark) !important;
+button.sidebar-logout-button:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--cherry) 12%, var(--surface)) !important;
+  color: var(--cherry) !important;
 }
 
 @media (min-width: 901px) {

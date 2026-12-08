@@ -93,6 +93,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
   const notificationsLoaded = useRef(false);
   const notificationRequestActive = useRef(false);
   const cacheUserEmail = useRef(user.email);
+  const sidebarProfileMenuRef = useRef<HTMLDetailsElement>(null);
   const canReadDashboard = user.permissions.includes("dashboard.read");
   const canReadAdvances = user.permissions.includes("advances.read");
   useEffect(() => {
@@ -106,6 +107,21 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
     const theme = darkMode ? "dark" : "light";
     document.documentElement.dataset.theme = theme;
   }, [darkMode]);
+  useEffect(() => {
+    function closeProfileMenuOnOutsidePointer(event: PointerEvent) {
+      const menu = sidebarProfileMenuRef.current;
+      if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) {
+        menu.open = false;
+      }
+    }
+
+    document.addEventListener("pointerdown", closeProfileMenuOnOutsidePointer);
+    return () =>
+      document.removeEventListener(
+        "pointerdown",
+        closeProfileMenuOnOutsidePointer,
+      );
+  }, []);
   function toggleSidebarCollapsed() {
     updateUiPreference(
       "workspace-sidebar-collapsed",
@@ -286,7 +302,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
               <span>Collapse</span>
             </button>
           </div>
-          <details className="sidebar-profile-menu">
+          <details className="sidebar-profile-menu" ref={sidebarProfileMenuRef}>
             <summary className="user-block" aria-label="Open account menu">
               <span className="avatar">
                 {user.name.slice(0, 1).toUpperCase()}
