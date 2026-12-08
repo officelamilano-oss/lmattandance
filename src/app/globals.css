@@ -16022,13 +16022,13 @@ button.sidebar-collapse-button:hover:not(:disabled) {
 
 @media (min-width: 901px) {
   .app-frame.sidebar-is-collapsed .sidebar {
-    width: 76px !important;
+    width: 88px !important;
     padding: 18px 9px 12px !important;
     grid-template-rows: auto minmax(0, 1fr) auto !important;
   }
 
   .app-frame.sidebar-is-collapsed .main-column {
-    margin-left: 104px !important;
+    margin-left: 116px !important;
     transition: margin-left 0.22s ease;
   }
 
@@ -16049,12 +16049,12 @@ button.sidebar-collapse-button:hover:not(:disabled) {
   }
 
   .app-frame.sidebar-is-collapsed .brand-logo {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
 
   .app-frame.sidebar-is-collapsed .nav-link {
-    width: 36px;
+    width: 42px;
     min-width: 0;
     justify-self: center;
     justify-content: center;
@@ -16069,11 +16069,19 @@ button.sidebar-collapse-button:hover:not(:disabled) {
     overflow-x: hidden;
     padding-right: 12px;
     padding-left: 4px;
-    scrollbar-gutter: stable;
+    scrollbar-width: none;
+    scrollbar-gutter: auto;
+  }
+
+  .app-frame.sidebar-is-collapsed .nav-list::-webkit-scrollbar {
+    display: none;
   }
 
   .app-frame.sidebar-is-collapsed .nav-link > svg {
-    flex-basis: 20px;
+    width: 22px !important;
+    min-width: 22px !important;
+    height: 22px !important;
+    flex-basis: 22px !important;
   }
 
   .app-frame.sidebar-is-collapsed .nav-active i {
@@ -16087,15 +16095,25 @@ button.sidebar-collapse-button:hover:not(:disabled) {
   }
 
   .app-frame.sidebar-is-collapsed .sidebar-collapse-button {
-    width: 44px;
-    min-width: 44px;
+    width: 46px;
+    min-width: 46px;
     padding: 0;
+  }
+
+  .app-frame.sidebar-is-collapsed .sidebar-collapse-button > svg {
+    width: 19px;
+    height: 19px;
   }
 
   .app-frame.sidebar-is-collapsed .sidebar-profile-menu > .user-block {
     justify-content: center;
     gap: 0;
     padding: 10px 0 0;
+  }
+
+  .app-frame.sidebar-is-collapsed .sidebar-profile-menu > .user-block .avatar {
+    width: 36px;
+    height: 36px;
   }
 
   .app-frame.sidebar-is-collapsed .sidebar-profile-popover {
