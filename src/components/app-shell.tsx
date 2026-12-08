@@ -11,7 +11,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Activity, ArrowRight, Banknote, Bell, BookOpen, Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileSpreadsheet, FileText, Fingerprint, House, LayoutDashboard, LogOut, Menu, Moon, Receipt, Settings2, ShieldCheck, Sun, Users, Wallet, X, HandCoins, Shirt } from "lucide-react";
+import { Activity, ArrowRight, Banknote, Bell, BookOpen, Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileSpreadsheet, FileText, House, LayoutDashboard, LogOut, Menu, Moon, Receipt, ScanFace, Settings2, ShieldCheck, Sun, Users, Wallet, X, HandCoins, Shirt } from "lucide-react";
 import type { Permission, UserRole } from "@/lib/models";
 import type { AdvanceView, WorkspaceData } from "@/lib/ui-types";
 import { clientRequestCache } from "@/lib/client-request-cache";
@@ -29,7 +29,7 @@ type AppNotification = {
 const navigation: Array<{ href: string; label: string; icon: typeof LayoutDashboard; permission?: Permission; mainAdminOnly?: boolean; always?: boolean }> = [
   { href: "/", label: "Dashboard", icon: House, permission: "dashboard.read" },
   { href: "/attendance", label: "Attendance", icon: CalendarDays, permission: "attendance.read" },
-  { href: "/kiosk", label: "Face Attendance Kiosk", icon: Fingerprint, permission: "attendance.write" },
+  { href: "/kiosk", label: "Face Attendance Kiosk", icon: ScanFace, permission: "attendance.write" },
   { href: "/salary", label: "Monthly salary", icon: Banknote, permission: "salary.read" },
   { href: "/uniform-deductions", label: "Uniform deduction", icon: Shirt, permission: "uniforms.manage" },
   { href: "/employees", label: "Employees", icon: Users, permission: "employees.read" },
