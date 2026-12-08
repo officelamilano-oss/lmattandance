@@ -9,8 +9,9 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
-import { Activity, ArrowRight, Banknote, Bell, BookOpen, Building2, CalendarDays, ClipboardList, FileSpreadsheet, FileText, Fingerprint, House, LayoutDashboard, LogOut, Menu, Moon, Receipt, Settings2, ShieldCheck, Sun, Users, Wallet, X, HandCoins, Shirt } from "lucide-react";
+import { Activity, ArrowRight, Banknote, Bell, BookOpen, Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileSpreadsheet, FileText, Fingerprint, House, LayoutDashboard, LogOut, Menu, Moon, Receipt, Settings2, ShieldCheck, Sun, Users, Wallet, X, HandCoins, Shirt } from "lucide-react";
 import type { Permission, UserRole } from "@/lib/models";
 import type { AdvanceView, WorkspaceData } from "@/lib/ui-types";
 import { clientRequestCache } from "@/lib/client-request-cache";
@@ -41,14 +42,49 @@ const navigation: Array<{ href: string; label: string; icon: typeof LayoutDashbo
   { href: "/add-voucher", label: "Add Voucher", icon: Receipt, permission: "reports.export" },
   { href: "/active-logs", label: "Active logs", icon: ClipboardList, permission: "audit.read" },
   { href: "/settings", label: "Settings", icon: Settings2, permission: "settings.manage" },
-  { href: "/about", label: "About Us", icon: BookOpen, permission: "about.read" },
   { href: "/notes", label: "Notes", icon: FileText, always: true },
+  { href: "/about", label: "About Us", icon: BookOpen, permission: "about.read" },
 ];
+
+function subscribeToUiPreferences(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener("workspace-ui-preference-change", onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener("workspace-ui-preference-change", onChange);
+  };
+}
+
+function getDarkModeSnapshot() {
+  return window.localStorage.getItem("workspace-theme") === "dark";
+}
+
+function getSidebarCollapsedSnapshot() {
+  return window.localStorage.getItem("workspace-sidebar-collapsed") === "true";
+}
+
+function getUiPreferenceServerSnapshot() {
+  return false;
+}
+
+function updateUiPreference(key: string, value: string) {
+  window.localStorage.setItem(key, value);
+  window.dispatchEvent(new Event("workspace-ui-preference-change"));
+}
 
 export function AppShell({ children, user }: { children: React.ReactNode; user: { name: string; email: string; role: UserRole; permissions: Permission[] } }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const darkMode = useSyncExternalStore(
+    subscribeToUiPreferences,
+    getDarkModeSnapshot,
+    getUiPreferenceServerSnapshot,
+  );
+  const sidebarCollapsed = useSyncExternalStore(
+    subscribeToUiPreferences,
+    getSidebarCollapsedSnapshot,
+    getUiPreferenceServerSnapshot,
+  );
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [dismissedNotifications, setDismissedNotifications] = useState<string[]>([]);
@@ -67,8 +103,19 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
     notificationRequestActive.current = false;
   }, [user.email]);
   useEffect(() => {
-    document.documentElement.dataset.theme = darkMode ? "dark" : "light";
+    const theme = darkMode ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
   }, [darkMode]);
+  function toggleSidebarCollapsed() {
+    updateUiPreference(
+      "workspace-sidebar-collapsed",
+      String(!sidebarCollapsed),
+    );
+  }
+  function handleSignOut() {
+    clientRequestCache.clear();
+    void signOut({ callbackUrl: "/login" });
+  }
   const loadNotifications = useCallback(async () => {
     if (notificationsLoaded.current || notificationRequestActive.current) return;
     notificationRequestActive.current = true;
@@ -180,20 +227,161 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
   }
   const items = navigation.filter((item) => item.always || user.role === "MAIN_ADMIN" || (!item.mainAdminOnly && item.permission !== undefined && user.permissions.includes(item.permission)));
   return (
-    <div className="app-frame">
-      <aside className={`sidebar ${open ? "sidebar-open" : ""}`}>
-        <div className="brand-lockup"><Image className="brand-logo" src="/logo.png" alt="LA MILANO Pizzeria logo" width={768} height={785} /><div><strong>LA MILANO</strong><span>AMS powered by Roshan</span></div></div>
+    <div className={`app-frame${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`}>
+      <aside
+        className={`sidebar${open ? " sidebar-open" : ""}`}
+        data-collapsed={sidebarCollapsed}
+      >
+        <div className="brand-lockup">
+          <Image
+            className="brand-logo"
+            src="/logo.png"
+            alt="LA MILANO Pizzeria logo"
+            width={768}
+            height={785}
+          />
+          <div>
+            <strong>LA MILANO</strong>
+            <span>AMS powered by Roshan</span>
+          </div>
+        </div>
         <div className="sidebar-label">WORKSPACE</div>
         <nav className="nav-list" aria-label="Main navigation">
           {items.map(({ href, label, icon: Icon }) => {
             const active = href === "/" ? pathname === href : pathname.startsWith(href);
-            return <Link key={href} href={href} onClick={() => setOpen(false)} className={`nav-link ${active ? "nav-active" : ""}`}><Icon size={18} strokeWidth={1.8} /><span>{label}</span>{active && <i />}</Link>;
+            return (
+              <Link
+                key={href}
+                href={href}
+                title={sidebarCollapsed ? label : undefined}
+                aria-label={label}
+                onClick={() => setOpen(false)}
+                className={`nav-link ${active ? "nav-active" : ""} ${href === "/about" ? "nav-link-about" : ""}`}
+              >
+                <Icon size={18} strokeWidth={1.8} />
+                <span>{label}</span>
+                {active && <i />}
+              </Link>
+            );
           })}
         </nav>
-        <div className="sidebar-bottom"><div className="system-status"><span className="status-dot" /> Workspace secured</div><div className="user-block"><div className="avatar">{user.name.slice(0, 1).toUpperCase()}</div><div className="user-info"><strong>{user.name}</strong><span>{user.role.replaceAll("_", " ")}</span></div><button className="icon-button logout-button" title="Sign out" aria-label="Sign out" onClick={() => { clientRequestCache.clear(); void signOut({ callbackUrl: "/login" }); }}><LogOut size={17} /></button></div></div>
+        <div className="sidebar-bottom">
+          <div className="system-status">
+            <span className="status-dot" /> Workspace secured
+          </div>
+          <div className="sidebar-collapse-row">
+            <button
+              type="button"
+              className="sidebar-collapse-button"
+              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              aria-expanded={!sidebarCollapsed}
+              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+              onClick={toggleSidebarCollapsed}
+            >
+              {sidebarCollapsed ? (
+                <ChevronRight size={17} />
+              ) : (
+                <ChevronLeft size={17} />
+              )}
+              <span>Collapse</span>
+            </button>
+          </div>
+          <details className="sidebar-profile-menu">
+            <summary className="user-block" aria-label="Open account menu">
+              <span className="avatar">
+                {user.name.slice(0, 1).toUpperCase()}
+              </span>
+              <span className="user-info">
+                <strong>{user.name}</strong>
+                <span>{user.role.replaceAll("_", " ")}</span>
+              </span>
+              <ChevronDown className="sidebar-profile-chevron" size={15} />
+            </summary>
+            <div className="sidebar-profile-popover">
+              <div className="sidebar-appearance">
+                <div>
+                  <strong>Appearance</strong>
+                  <span>Toggle light / dark mode</span>
+                </div>
+                <button
+                  type="button"
+                  className="sidebar-theme-button"
+                  aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+                  title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+                  onClick={() =>
+                    updateUiPreference(
+                      "workspace-theme",
+                      darkMode ? "light" : "dark",
+                    )
+                  }
+                >
+                  {darkMode ? <Sun size={19} /> : <Moon size={19} />}
+                </button>
+              </div>
+              <button
+                type="button"
+                className="sidebar-logout-button"
+                onClick={handleSignOut}
+              >
+                <LogOut size={15} /> Logout
+              </button>
+            </div>
+          </details>
+        </div>
       </aside>
       {open && <button className="mobile-scrim" aria-label="Close navigation" onClick={() => setOpen(false)} />}
-      <main className="main-column" data-page={pathname === "/" ? "dashboard" : pathname.split("/")[1] ?? "dashboard"}><header className="topbar"><button className="icon-button mobile-menu" aria-label="Open navigation" onClick={() => setOpen(!open)}>{open ? <X size={20} /> : <Menu size={20} />}</button><div className="breadcrumb"><Activity size={15} /><span>Operations</span><b>/</b><strong>{navigation.find((item) => item.href === pathname)?.label ?? "Workspace"}</strong></div><div className="topbar-right"><span className="topbar-date">AMS powered by Roshan</span>{(user.permissions.includes("dashboard.read") || user.permissions.includes("advances.read")) && <button className="topbar-utility notification-trigger" type="button" aria-label="Open notifications" title="Notifications" onClick={() => { setNotificationsOpen(true); void loadNotifications(); }}><Bell size={15} />{notifications.filter((item) => !dismissedNotifications.includes(item.id)).length > 0 && <span className="notification-count">{notifications.filter((item) => !dismissedNotifications.includes(item.id)).length > 99 ? "99+" : notifications.filter((item) => !dismissedNotifications.includes(item.id)).length}</span>}</button>}<button className="topbar-utility" type="button" aria-label={darkMode ? "Switch to light theme" : "Switch to dark theme"} title={darkMode ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setDarkMode((current) => !current)}>{darkMode ? <Sun size={15} /> : <Moon size={15} />}</button><details className="profile-menu"><summary className="topbar-avatar" aria-label="Open profile menu"><Image src="/Profile/skull.svg" alt="" aria-hidden="true" width={24} height={24} /></summary><div className="profile-menu-content"><strong>{user.name}</strong><span>{user.email}</span><small>{user.role.replaceAll("_", " ")}</small><button type="button" onClick={() => { clientRequestCache.clear(); void signOut({ callbackUrl: "/login" }); }}><LogOut size={14} /> Sign out</button></div></details></div></header>{children}</main>
+      <main className="main-column" data-page={pathname === "/" ? "dashboard" : pathname.split("/")[1] ?? "dashboard"}>
+        <header className="topbar">
+          <button
+            className="icon-button mobile-menu"
+            aria-label="Open navigation"
+            onClick={() => setOpen(!open)}
+          >
+            {open ? <X size={20} /> : <Menu size={20} />}
+          </button>
+          <div className="breadcrumb">
+            <Activity size={15} />
+            <span>Operations</span>
+            <b>/</b>
+            <strong>
+              {navigation.find((item) => item.href === pathname)?.label ??
+                "Workspace"}
+            </strong>
+          </div>
+          <div className="topbar-right">
+            <span className="topbar-date">AMS powered by Roshan</span>
+            {(user.permissions.includes("dashboard.read") ||
+              user.permissions.includes("advances.read")) && (
+              <button
+                className="topbar-utility notification-trigger"
+                type="button"
+                aria-label="Open notifications"
+                title="Notifications"
+                onClick={() => {
+                  setNotificationsOpen(true);
+                  void loadNotifications();
+                }}
+              >
+                <Bell size={15} />
+                {notifications.filter(
+                  (item) => !dismissedNotifications.includes(item.id),
+                ).length > 0 && (
+                  <span className="notification-count">
+                    {notifications.filter(
+                      (item) => !dismissedNotifications.includes(item.id),
+                    ).length > 99
+                      ? "99+"
+                      : notifications.filter(
+                          (item) => !dismissedNotifications.includes(item.id),
+                        ).length}
+                  </span>
+                )}
+              </button>
+            )}
+          </div>
+        </header>
+        {children}
+      </main>
       {notificationsOpen && (
         <div className="notification-drawer-backdrop">
           <button
