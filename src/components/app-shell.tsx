@@ -26,10 +26,10 @@ type AppNotification = {
   advance?: AdvanceView;
 };
 
-const navigation: Array<{ href: string; label: string; icon: typeof LayoutDashboard; permission?: Permission; mainAdminOnly?: boolean; always?: boolean }> = [
+const navigation: Array<{ href: string; label: string; sidebarLabel?: string; icon: typeof LayoutDashboard; permission?: Permission; mainAdminOnly?: boolean; always?: boolean }> = [
   { href: "/", label: "Dashboard", icon: House, permission: "dashboard.read" },
   { href: "/attendance", label: "Attendance", icon: CalendarDays, permission: "attendance.read" },
-  { href: "/kiosk", label: "Face Attendance Kiosk", icon: ScanFace, permission: "attendance.write" },
+  { href: "/kiosk", label: "Face Attendance Kiosk", sidebarLabel: "Face Attendance", icon: ScanFace, permission: "attendance.write" },
   { href: "/salary", label: "Monthly salary", icon: Banknote, permission: "salary.read" },
   { href: "/uniform-deductions", label: "Uniform deduction", icon: Shirt, permission: "uniforms.manage" },
   { href: "/employees", label: "Employees", icon: Users, permission: "employees.read" },
@@ -263,19 +263,20 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
         </div>
         <div className="sidebar-label">WORKSPACE</div>
         <nav className="nav-list" aria-label="Main navigation">
-          {items.map(({ href, label, icon: Icon }) => {
+          {items.map(({ href, label, sidebarLabel, icon: Icon }) => {
             const active = href === "/" ? pathname === href : pathname.startsWith(href);
+            const navLabel = sidebarLabel ?? label;
             return (
               <Link
                 key={href}
                 href={href}
-                title={sidebarCollapsed ? label : undefined}
-                aria-label={label}
+                title={sidebarCollapsed ? navLabel : undefined}
+                aria-label={navLabel}
                 onClick={() => setOpen(false)}
                 className={`nav-link ${active ? "nav-active" : ""} ${href === "/about" ? "nav-link-about" : ""}`}
               >
                 <Icon size={18} strokeWidth={1.8} />
-                <span>{label}</span>
+                <span>{navLabel}</span>
                 {active && <i />}
               </Link>
             );
