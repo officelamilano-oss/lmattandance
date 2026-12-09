@@ -95,13 +95,31 @@ export function KioskTerminal() {
   const [warning, setWarning] = useState("");
   const [message, setMessage] = useState("Choose an employee to start.");
   const visibleEmployees = useMemo(
-    () =>
-      employees.filter((employee) =>
-        `${employee.code} ${employee.name} ${employee.outletCode} ${employee.outletName}`
-          .toLowerCase()
-          .includes(employeeSearch.trim().toLowerCase()),
-      ),
-    [employeeSearch, employees],
+    () => {
+      const searchTerm = employeeSearch.trim().toLowerCase();
+      const outletOrder = new Map(
+        outlets.map((outlet, index) => [outlet.id, index]),
+      );
+      return employees
+        .filter((employee) =>
+          `${employee.code} ${employee.name} ${employee.outletCode} ${employee.outletName}`
+            .toLowerCase()
+            .includes(searchTerm),
+        )
+        .sort((left, right) => {
+          if (selectedOutletId === "all") {
+            const outletDifference =
+              (outletOrder.get(left.outletId) ?? Number.MAX_SAFE_INTEGER) -
+              (outletOrder.get(right.outletId) ?? Number.MAX_SAFE_INTEGER);
+            if (outletDifference) return outletDifference;
+          }
+          return (
+            left.name.localeCompare(right.name) ||
+            left.code.localeCompare(right.code)
+          );
+        });
+    },
+    [employeeSearch, employees, outlets, selectedOutletId],
   );
   const selectedOutlet = outlets.find(
     (outlet) => outlet.id === selectedOutletId,
@@ -521,15 +539,12 @@ export function KioskTerminal() {
           aria-busy="true"
         >
           <span className="kiosk-sr-only">Loading kiosk options</span>
-          <div className="panel-heading" aria-hidden="true">
-            <div>
-              <h2>Select employee</h2>
-              <p>Active employees are listed by outlet. Not-enrolled employees are highlighted.</p>
+          <div className="panel-heading kiosk-employee-heading" aria-hidden="true">
+            <h2>Select employee</h2>
+            <div className="kiosk-selector-row">
+              <div className="kiosk-skeleton kiosk-skeleton-control" />
+              <div className="kiosk-skeleton kiosk-skeleton-control" />
             </div>
-          </div>
-          <div className="kiosk-selector-row" aria-hidden="true">
-            <div className="kiosk-skeleton kiosk-skeleton-control" />
-            <div className="kiosk-skeleton kiosk-skeleton-control" />
           </div>
           <div className="kiosk-initial-employee-skeletons" aria-hidden="true">
             <div className="kiosk-skeleton kiosk-skeleton-employee" />
@@ -551,102 +566,96 @@ export function KioskTerminal() {
       ) : (
         <>
           <section className="panel kiosk-employee-panel kiosk-content">
-            <div className="panel-heading">
-              <div>
-                <h2>Select employee</h2>
-                <p>
-                  Active employees are listed by outlet. Not-enrolled employees
-                  are highlighted.
-                </p>
-              </div>
-            </div>
-            {error && <p className="form-error" role="alert">{error}</p>}
-            <div className="kiosk-selector-row">
-              <label className="field">
-                <span>Location</span>
-                <details
-                  className="kiosk-outlet-picker"
-                  ref={outletPickerRef}
-                  onBlur={(event) => {
-                    if (
-                      !(event.relatedTarget instanceof Node) ||
-                      !event.currentTarget.contains(event.relatedTarget)
-                    )
-                      event.currentTarget.open = false;
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") {
-                      event.currentTarget.open = false;
-                      event.currentTarget.querySelector("summary")?.focus();
-                    }
-                  }}
-                >
-                  <summary aria-label="Choose location">
-                    <span>
-                      {selectedOutletId === "all"
-                        ? "All Outlets"
-                        : selectedOutlet
-                          ? `${selectedOutlet.code} · ${selectedOutlet.name}`
-                          : "Choose location"}
-                    </span>
-                    <ChevronDown size={17} aria-hidden="true" />
-                  </summary>
-                  <div
-                    className="kiosk-outlet-options"
-                    role="group"
-                    aria-label="Locations"
-                  >
-                    <button
-                      type="button"
-                      className={
-                        selectedOutletId === "all"
-                          ? "kiosk-outlet-option is-selected"
-                          : "kiosk-outlet-option"
+            <div className="panel-heading kiosk-employee-heading">
+              <h2>Select employee</h2>
+              <div className="kiosk-selector-row">
+                <label className="field">
+                  {/* <span>Location</span> */}
+                  <details
+                    className="kiosk-outlet-picker"
+                    ref={outletPickerRef}
+                    onBlur={(event) => {
+                      if (
+                        !(event.relatedTarget instanceof Node) ||
+                        !event.currentTarget.contains(event.relatedTarget)
+                      )
+                        event.currentTarget.open = false;
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") {
+                        event.currentTarget.open = false;
+                        event.currentTarget.querySelector("summary")?.focus();
                       }
-                      aria-pressed={selectedOutletId === "all"}
-                      onClick={() => {
-                        selectOutlet("all");
-                        outletPickerRef.current?.querySelector("summary")?.focus();
-                        outletPickerRef.current?.removeAttribute("open");
-                      }}
+                    }}
+                  >
+                    <summary aria-label="Choose location">
+                      <span>
+                        {selectedOutletId === "all"
+                          ? "All Outlets"
+                          : selectedOutlet
+                            ? `${selectedOutlet.code} · ${selectedOutlet.name}`
+                            : "Choose location"}
+                      </span>
+                      <ChevronDown size={17} aria-hidden="true" />
+                    </summary>
+                    <div
+                      className="kiosk-outlet-options"
+                      role="group"
+                      aria-label="Locations"
                     >
-                      All Outlets
-                    </button>
-                    {outlets.map((outlet) => (
                       <button
-                        key={outlet.id}
                         type="button"
                         className={
-                          selectedOutletId === outlet.id
+                          selectedOutletId === "all"
                             ? "kiosk-outlet-option is-selected"
                             : "kiosk-outlet-option"
                         }
-                        aria-pressed={selectedOutletId === outlet.id}
+                        aria-pressed={selectedOutletId === "all"}
                         onClick={() => {
-                          selectOutlet(outlet.id);
-                          outletPickerRef.current
-                            ?.querySelector("summary")
-                            ?.focus();
+                          selectOutlet("all");
+                          outletPickerRef.current?.querySelector("summary")?.focus();
                           outletPickerRef.current?.removeAttribute("open");
                         }}
                       >
-                        <span>{outlet.code}</span>
-                        <span>{outlet.name}</span>
+                        All Outlets
                       </button>
-                    ))}
-                  </div>
-                </details>
-              </label>
-              <label className="kiosk-employee-search">
-                <Search size={16} aria-hidden="true" />
-                <input
-                  value={employeeSearch}
-                  onChange={(event) => setEmployeeSearch(event.target.value)}
-                  aria-label="Search employees"
-                  placeholder="Search employee"
-                />
-              </label>
+                      {outlets.map((outlet) => (
+                        <button
+                          key={outlet.id}
+                          type="button"
+                          className={
+                            selectedOutletId === outlet.id
+                              ? "kiosk-outlet-option is-selected"
+                              : "kiosk-outlet-option"
+                          }
+                          aria-pressed={selectedOutletId === outlet.id}
+                          onClick={() => {
+                            selectOutlet(outlet.id);
+                            outletPickerRef.current
+                              ?.querySelector("summary")
+                              ?.focus();
+                            outletPickerRef.current?.removeAttribute("open");
+                          }}
+                        >
+                          <span>{outlet.code}</span>
+                          <span>{outlet.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </details>
+                </label>
+                <label className="kiosk-employee-search">
+                  <Search size={16} aria-hidden="true" />
+                  <input
+                    value={employeeSearch}
+                    onChange={(event) => setEmployeeSearch(event.target.value)}
+                    aria-label="Search employees"
+                    placeholder="Search employee"
+                  />
+                </label>
+              </div>
             </div>
+            {error && <p className="form-error" role="alert">{error}</p>}
             {employeesLoading ? (
               <div className="kiosk-loading-state" role="status">
                 <span className="kiosk-loading-spinner" aria-hidden="true" />
