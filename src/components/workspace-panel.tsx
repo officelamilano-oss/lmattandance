@@ -106,6 +106,14 @@
   } from "@/lib/payroll/loans";
   import { formatDate, formatDateTime } from "@/lib/date-format";
 
+  const permissionLabels = new Map<Permission, string>(
+    designationPermissionGroups.flatMap((group) =>
+      group.permissions.map(
+        ({ value, label }) => [value, label] as [Permission, string],
+      ),
+    ),
+  );
+
   const auditActionLabels: Record<string, string> = {
     EMPLOYEE_CREATED: "Employee added",
     EMPLOYEE_REQUESTED: "Employee addition requested",
@@ -5044,53 +5052,80 @@
                 "Status",
                 "Actions",
               ]}
-              rows={(data.users ?? []).map((item: UserView) => [
-                <span key="account">
-                  <strong>{item.name}</strong>
-                  <span className="sub-cell">{item.email}</span>
-                </span>,
-                item.designationName ??
-                  (item.role === "MAIN_ADMIN"
-                    ? "Main Admin"
-                    : item.role === "CO_ADMIN"
-                      ? "Co-admin"
-                      : "Outlet User"),
-                (item.outletIds ?? []).length,
-                item.permissions?.join(", ") || "Role defaults",
-                <span
-                  key="status"
-                  className={`badge ${item.active ? "badge-green" : "badge-muted"}`}
-                >
-                  {item.active ? "Active" : "Revoked"}
-                </span>,
-                <div
-                  key={`${item._id}-${item.designationId ?? ""}-${item.permissions.join("|")}`}
-                  className="user-action-buttons"
-                >
-                  <UserAccessControl
-                    item={item}
-                    outlets={activeOutlets}
-                    designations={data.designations ?? []}
-                    onSave={(input) =>
-                      mutate(`/api/users/${item._id}`, input, "PATCH")
-                    }
-                  />
-                  <UserPasswordControl item={item} />
-                  <UserDeleteControl
-                    item={item}
-                    disabled={
-                      item.email.toLowerCase() === user.email.toLowerCase()
-                    }
-                    onDelete={async () => {
-                      await request(`/api/users/${item._id}`, {
-                        method: "DELETE",
-                      });
-                      await reload();
-                      setSuccess("User deleted.");
-                    }}
-                  />
-                </div>,
-              ])}
+              rows={(data.users ?? []).map((item: UserView) => {
+                const readablePermissions = item.permissions.map(
+                  (permission) => permissionLabels.get(permission) ?? permission,
+                );
+                return [
+                  <span key="account">
+                    <strong>{item.name}</strong>
+                    <span className="sub-cell">{item.email}</span>
+                  </span>,
+                  item.designationName ??
+                    (item.role === "MAIN_ADMIN"
+                      ? "Main Admin"
+                      : item.role === "CO_ADMIN"
+                        ? "Co-admin"
+                        : "Outlet User"),
+                  (item.outletIds ?? []).length,
+                  <div
+                    key="permissions"
+                    className="access-permission-summary"
+                    aria-label={`${readablePermissions.length} permissions`}
+                    title={readablePermissions.join(", ") || "Role defaults"}
+                  >
+                    {readablePermissions.length ? (
+                      <>
+                        {readablePermissions.slice(0, 2).map((permission, index) => (
+                          <span className="access-permission-chip" key={`${item.permissions[index]}-${index}`}>
+                            {permission}
+                          </span>
+                        ))}
+                        {readablePermissions.length > 2 && (
+                          <span className="access-permission-more">
+                            +{readablePermissions.length - 2}
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      <span className="sub-cell">Role defaults</span>
+                    )}
+                  </div>,
+                  <span
+                    key="status"
+                    className={`badge ${item.active ? "badge-green" : "badge-muted"}`}
+                  >
+                    {item.active ? "Active" : "Revoked"}
+                  </span>,
+                  <div
+                    key={`${item._id}-${item.designationId ?? ""}-${item.permissions.join("|")}`}
+                    className="user-action-buttons"
+                  >
+                    <UserAccessControl
+                      item={item}
+                      outlets={activeOutlets}
+                      designations={data.designations ?? []}
+                      onSave={(input) =>
+                        mutate(`/api/users/${item._id}`, input, "PATCH")
+                      }
+                    />
+                    <UserPasswordControl item={item} />
+                    <UserDeleteControl
+                      item={item}
+                      disabled={
+                        item.email.toLowerCase() === user.email.toLowerCase()
+                      }
+                      onDelete={async () => {
+                        await request(`/api/users/${item._id}`, {
+                          method: "DELETE",
+                        });
+                        await reload();
+                        setSuccess("User deleted.");
+                      }}
+                    />
+                  </div>,
+                ];
+              })}
               empty="No provisioned users."
             />
           )}
@@ -8372,7 +8407,7 @@
         {isOpen && (
         <ModalPortal><div className="access-modal-backdrop">
           <section
-            className="access-modal"
+            className="access-modal user-access-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby={`access-modal-title-${item._id}`}
@@ -8431,30 +8466,41 @@
               ))}
             </RoundedSelect>
           </label>
-          <label className="field">
-            <span>Assigned outlets</span>
-            <RoundedSelect
-              multiple
-              size={3}
-              value={outletIds}
-              onChange={(event) =>
-                setOutletIds(
-                  Array.from(
-                    event.target.selectedOptions,
-                    (option) => option.value,
-                  ),
-                )
-              }
-            >
+          <div className="field user-access-outlets">
+            <div className="user-access-outlets-heading">
+              <span>Assigned outlets</span>
+              <small>{outletIds.length} selected</small>
+            </div>
+            <div className="user-access-outlet-list" role="group" aria-label="Assigned outlets">
               {outlets
                 .filter((outlet) => role !== "OUTLET_USER" || outlet.active)
-                .map((outlet) => (
-                <option key={outlet._id} value={outlet._id}>
-                  {outlet.code} · {outlet.name}
-                </option>
-                ))}
-            </RoundedSelect>
-          </label>
+                .map((outlet) => {
+                  const isSelected = outletIds.includes(outlet._id);
+                  return (
+                    <label
+                      className={`user-access-outlet-option${isSelected ? " is-selected" : ""}`}
+                      key={outlet._id}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isSelected}
+                        onChange={(event) =>
+                          setOutletIds((current) =>
+                            event.target.checked
+                              ? [...current, outlet._id]
+                              : current.filter((id) => id !== outlet._id),
+                          )
+                        }
+                      />
+                      <span>
+                        <strong>{outlet.code}</strong>
+                        <span>{outlet.name}</span>
+                      </span>
+                    </label>
+                  );
+                })}
+            </div>
+          </div>
           {designationId && (
             <small>
               {designations.find((designation) => designation._id === designationId)?.name}
