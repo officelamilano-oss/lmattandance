@@ -61,10 +61,11 @@ section.
 ## Automatic GitHub Releases and updates
 
 The `.github/workflows/desktop-release.yml` workflow builds a Windows installer
-and publishes a versioned GitHub Release for every push to `main`. It also
-supports manual runs from the GitHub Actions tab. Each workflow run gets a
-unique patch version in the `0.1.x` series; this version change exists only in
-the CI build and is not committed back to the source branch.
+and publishes a versioned GitHub Release for every push to `main` or the
+current `roshan-work` branch. It also supports manual runs from the GitHub
+Actions tab. Each workflow run gets a unique patch version in the `0.1.x`
+series; this version change exists only in the CI build and is not committed
+back to the source branch.
 
 Allow the repository's `GITHUB_TOKEN` to write repository contents under
 **Settings → Actions → General → Workflow permissions**. The workflow uses

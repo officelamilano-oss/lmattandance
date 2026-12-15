@@ -64,7 +64,7 @@
       "output": "dist-electron"
     },
     "win": {
-      "icon": "electron/icon.ico",
+      "icon": "electron/icon-red.ico",
       "target": [
         {
           "target": "nsis",
