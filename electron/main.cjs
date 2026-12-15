@@ -9,7 +9,7 @@ if (siteUrl.protocol !== "https:" || siteUrl.username || siteUrl.password) {
   throw new Error("electron/config.json must contain a valid HTTPS site URL.");
 }
 const siteOrigin = siteUrl.origin;
-const iconPath = path.join(__dirname, "icon.ico");
+const iconPath = path.join(__dirname, "icon-red.ico");
 const offlinePagePath = path.join(__dirname, "offline.html");
 const updateCheckIntervalMs = 15 * 60 * 1000;
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
