@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+    <title>No internet connection</title>
+    <style>
+      :root { color-scheme: light; font-family: "Segoe UI", sans-serif; }
+      body { align-items: center; background: #f7f7f7; color: #242424; display: flex; justify-content: center; margin: 0; min-height: 100vh; }
+      main { max-width: 440px; padding: 32px; text-align: center; }
+      h1 { font-size: 24px; margin-bottom: 12px; }
+      p { color: #5e5e5e; line-height: 1.5; margin-bottom: 24px; }
+      button { background: #16834a; border: 0; border-radius: 6px; color: white; cursor: pointer; font: inherit; font-weight: 600; padding: 10px 24px; }
+      button:hover { background: #116c3c; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>No internet connection</h1>
+      <p>Check your internet connection, then try again.</p>
+      <button id="retry" type="button">Retry</button>
+    </main>
+    <script src="offline.js"></script>
+  </body>
+</html>

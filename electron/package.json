@@ -1,0 +1,11 @@
+{
+  "name": "la-milano-attendance-desktop",
+  "version": "0.1.0",
+  "description": "Desktop shell for the hosted La Milano Attendance website",
+  "author": "La Milano Attendance",
+  "private": true,
+  "main": "main.cjs",
+  "dependencies": {
+    "electron-updater": "^6.6.2"
+  }
+}

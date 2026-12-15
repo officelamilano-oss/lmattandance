@@ -7,8 +7,10 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
+    "build": "electron-builder --win nsis",
+    "build:web": "next build",
+    "start": "electron electron",
+    "start:web": "next start",
     "lint": "eslint",
     "setup:db": "node --env-file-if-exists=.env.local scripts/setup-db.mjs",
     "bootstrap:admin": "node --env-file-if-exists=.env.local scripts/bootstrap-admin.mjs",
@@ -43,6 +45,9 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "electron": "^41.0.0",
+    "electron-builder": "^26.0.0",
+    "electron-updater": "^6.6.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
     "nodemon": "^3.1.14",
@@ -50,5 +55,36 @@
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"
+  },
+  "build": {
+    "appId": "com.lamilano.attendance",
+    "productName": "La Milano Attendance",
+    "directories": {
+      "app": "electron",
+      "output": "dist-electron"
+    },
+    "win": {
+      "icon": "electron/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "officelamilano-oss",
+      "repo": "lmattandance",
+      "releaseType": "release"
+    }
   }
 }

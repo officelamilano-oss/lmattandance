@@ -2,6 +2,13 @@
 
 Attendance, employee, advance, outlet, access, payroll, audit, and Excel-reporting workspace for La Milano Pizzeria's ten outlets.
 
+## Windows Desktop App
+
+An Electron wrapper for the hosted website is available for Windows. It loads
+the live site without bundling the website frontend. See
+[README-DESKTOP.md](./README-DESKTOP.md) for installation, testing, NSIS build,
+and GitHub Releases auto-update steps.
+
 ## Requirements
 
 - Node.js 22 or newer and npm
