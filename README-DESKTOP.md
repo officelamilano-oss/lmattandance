@@ -47,12 +47,15 @@ The tray menu's **Launch at startup** checkbox controls Windows auto-launch.
 Run the build on Windows:
 
 ```powershell
-npm run build
+npm run build:desktop
 ```
 
 The x64 NSIS installer is written to `dist-electron/`. It supports choosing an
 installation folder, creates a Start menu shortcut, and asks whether to add a
 desktop shortcut.
+
+Use `npm run build` (or `npm run build:web`) for the hosted Next.js website.
+Use `npm run build:desktop` only for the Windows installer.
 
 To change the hosted website, edit `siteUrl` in `electron/config.json`, then
 build a new installer. Keep it on HTTPS and on a domain you control. The GitHub
@@ -92,4 +95,5 @@ Only the configured HTTPS site origin is allowed to use camera, microphone,
 notifications, and screen capture or navigate inside the app. Other web links
 open in the default browser. Electron context isolation and sandboxing are
 enabled, Node integration is disabled, and the preload exposes only the
-offline retry action. Do not put credentials or secrets in `config.json`.
+offline retry, custom window controls, and app-sync actions. Do not put
+credentials or secrets in `config.json`.

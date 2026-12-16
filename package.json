@@ -7,8 +7,9 @@
   },
   "scripts": {
     "dev": "next dev",
-    "build": "electron-builder --win nsis",
+    "build": "next build",
     "build:web": "next build",
+    "build:desktop": "electron-builder --win nsis",
     "start": "electron electron",
     "start:web": "next start",
     "lint": "eslint",
