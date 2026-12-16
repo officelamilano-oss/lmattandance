@@ -1,5 +1,6 @@
 :root {
   --desktop-titlebar-height: 42px;
+  --desktop-shell-gap: 14px;
 }
 
 .desktop-titlebar {
@@ -119,8 +120,18 @@
   min-height: calc(100dvh - var(--desktop-titlebar-height));
 }
 
+.electron-window .desktop-titlebar {
+  position: sticky;
+  top: 0;
+}
+
 .electron-window .sidebar {
-  inset-block-start: var(--desktop-titlebar-height);
+  inset-block-start: calc(var(--desktop-titlebar-height) + var(--desktop-shell-gap));
+  max-height: calc(100dvh - var(--desktop-titlebar-height) - 28px);
+}
+
+.electron-window .topbar {
+  top: calc(var(--desktop-titlebar-height) + var(--desktop-shell-gap));
 }
 
 @media (max-width: 640px) {
