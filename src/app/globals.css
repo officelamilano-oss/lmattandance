@@ -16122,6 +16122,60 @@ button.sidebar-collapse-button:hover:not(:disabled) {
   stroke: currentColor !important;
 }
 
+.sidebar-sync-button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  margin-top: 11px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 88%, var(--cherry));
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.sidebar-sync-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--cherry) 38%, var(--line));
+  background: color-mix(in srgb, var(--cherry) 10%, var(--surface));
+}
+
+.sidebar-sync-button:disabled {
+  cursor: wait;
+  opacity: 0.72;
+}
+
+.sidebar-sync-icon {
+  flex: 0 0 auto;
+  color: var(--cherry);
+}
+
+.sidebar-sync-icon.is-spinning {
+  animation: sidebar-sync-spin 1s linear infinite;
+}
+
+.sidebar-sync-status {
+  display: block;
+  padding: 6px 2px 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.sidebar .sidebar-profile-popover .sidebar-sync-status {
+  color: var(--muted) !important;
+}
+
+@keyframes sidebar-sync-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .sidebar-logout-button {
   display: flex;
   width: 100%;

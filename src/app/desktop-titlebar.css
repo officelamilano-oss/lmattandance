@@ -1,0 +1,144 @@
+:root {
+  --desktop-titlebar-height: 42px;
+}
+
+.desktop-titlebar {
+  position: relative;
+  z-index: 1000;
+  display: flex;
+  flex: 0 0 var(--desktop-titlebar-height);
+  align-items: center;
+  justify-content: space-between;
+  height: var(--desktop-titlebar-height);
+  overflow: hidden;
+  color: #f7f3f1;
+  background: linear-gradient(105deg, #211d1c 0%, #302725 58%, #211d1c 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 3px 14px rgba(27, 16, 13, 0.16);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.desktop-titlebar::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  content: "";
+  background: linear-gradient(90deg, #8e1c20, #e34b43 48%, #8e1c20);
+  opacity: 0.9;
+}
+
+.desktop-titlebar-brand {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  gap: 10px;
+  padding-left: 14px;
+}
+
+.desktop-titlebar-mark {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(145deg, #d74840, #8e1c20);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 7px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.desktop-titlebar-name {
+  overflow: hidden;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 1.05px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-titlebar-divider {
+  width: 1px;
+  height: 17px;
+  flex: 0 0 1px;
+  margin: 0 1px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.desktop-titlebar-subtitle {
+  overflow: hidden;
+  color: rgba(255, 255, 255, 0.64);
+  font-size: 9px;
+  font-weight: 550;
+  letter-spacing: 1.05px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-titlebar-controls {
+  display: flex;
+  height: 100%;
+  flex: 0 0 auto;
+  -webkit-app-region: no-drag;
+}
+
+.desktop-titlebar-button {
+  display: grid;
+  width: 46px;
+  height: 100%;
+  place-items: center;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.82);
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.desktop-titlebar-button:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.desktop-titlebar-close:hover {
+  background: #c83c36;
+}
+
+.electron-window .app-frame,
+.electron-window .login-screen,
+.electron-window .login-art,
+.electron-window .login-panel {
+  min-height: calc(100dvh - var(--desktop-titlebar-height));
+}
+
+.electron-window .sidebar {
+  inset-block-start: var(--desktop-titlebar-height);
+}
+
+@media (max-width: 640px) {
+  .desktop-titlebar {
+    --desktop-titlebar-height: 38px;
+  }
+
+  .desktop-titlebar-brand {
+    gap: 7px;
+    padding-left: 9px;
+  }
+
+  .desktop-titlebar-subtitle,
+  .desktop-titlebar-divider {
+    display: none;
+  }
+
+  .desktop-titlebar-button {
+    width: 40px;
+  }
+}

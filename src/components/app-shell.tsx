@@ -11,9 +11,10 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Activity, ArrowRight, Banknote, Bell, BookOpen, Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileSpreadsheet, FileText, House, LayoutDashboard, LogOut, Menu, Moon, Receipt, ScanFace, Settings2, ShieldCheck, Sun, Users, Wallet, X, HandCoins, Shirt } from "lucide-react";
+import { Activity, ArrowRight, Banknote, Bell, BookOpen, Building2, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, FileSpreadsheet, FileText, House, LayoutDashboard, LogOut, Menu, Moon, Receipt, RefreshCw, ScanFace, Settings2, ShieldCheck, Sun, Users, Wallet, X, HandCoins, Shirt } from "lucide-react";
 import type { Permission, UserRole } from "@/lib/models";
 import type { AdvanceView, WorkspaceData } from "@/lib/ui-types";
+import type { DesktopSyncStatus } from "@/types/desktop-app";
 import { clientRequestCache } from "@/lib/client-request-cache";
 
 type AppNotification = {
@@ -90,6 +91,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
   const [dismissedNotifications, setDismissedNotifications] = useState<string[]>([]);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationError, setNotificationError] = useState("");
+  const [syncStatus, setSyncStatus] = useState<DesktopSyncStatus>({ status: "idle" });
   const notificationsLoaded = useRef(false);
   const notificationRequestActive = useRef(false);
   const cacheUserEmail = useRef(user.email);
@@ -107,6 +109,20 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
     const theme = darkMode ? "dark" : "light";
     document.documentElement.dataset.theme = theme;
   }, [darkMode]);
+  useEffect(() => {
+    const desktopApp = window.desktopApp;
+    if (
+      !desktopApp ||
+      typeof desktopApp.getSyncStatus !== "function" ||
+      typeof desktopApp.onSyncStatus !== "function"
+    ) return;
+
+    const unsubscribe = desktopApp.onSyncStatus(setSyncStatus);
+    desktopApp.getSyncStatus().then(setSyncStatus).catch((error: unknown) => {
+      console.error("Unable to read desktop sync status:", error);
+    });
+    return unsubscribe;
+  }, []);
   useEffect(() => {
     function closeProfileMenuOnOutsidePointer(event: PointerEvent) {
       const menu = sidebarProfileMenuRef.current;
@@ -132,6 +148,42 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
     clientRequestCache.clear();
     void signOut({ callbackUrl: "/login" });
   }
+  async function handleSyncLatest() {
+    const desktopApp = window.desktopApp;
+    if (!desktopApp || typeof desktopApp.syncLatest !== "function") {
+      window.location.reload();
+      return;
+    }
+
+    setSyncStatus({ status: "checking" });
+    try {
+      setSyncStatus(await desktopApp.syncLatest());
+    } catch (error) {
+      console.error("Unable to sync the desktop app:", error);
+      setSyncStatus({ status: "error" });
+    }
+  }
+  const syncInProgress = syncStatus.status === "checking" || syncStatus.status === "downloading";
+  const syncStatusText = (() => {
+    switch (syncStatus.status) {
+      case "checking":
+        return "Refreshing site and checking for updates…";
+      case "downloading":
+        return syncStatus.percent === undefined
+          ? `Downloading app update${syncStatus.version ? ` ${syncStatus.version}` : ""}…`
+          : `Downloading app update… ${Math.round(syncStatus.percent)}%`;
+      case "downloaded":
+        return "Update ready. Quit from the tray to install.";
+      case "up-to-date":
+        return "Website refreshed; app is up to date.";
+      case "website-refreshed":
+        return "Website refreshed.";
+      case "error":
+        return "Could not check the desktop update. Try again.";
+      default:
+        return "Load the latest website and check app updates.";
+    }
+  })();
   const loadNotifications = useCallback(async () => {
     if (notificationsLoaded.current || notificationRequestActive.current) return;
     notificationRequestActive.current = true;
@@ -320,6 +372,18 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
                   <strong>Appearance</strong>
                   <span>Toggle light / dark mode</span>
                 </div>
+                <button
+                  type="button"
+                  className="sidebar-sync-button"
+                  onClick={() => void handleSyncLatest()}
+                  disabled={syncInProgress}
+                >
+                  <RefreshCw className={syncInProgress ? "sidebar-sync-icon is-spinning" : "sidebar-sync-icon"} size={16} />
+                  <span>{syncInProgress ? "Syncing…" : "Sync latest app"}</span>
+                </button>
+                <span className="sidebar-sync-status" role="status" aria-live="polite">
+                  {syncStatusText}
+                </span>
                 <button
                   type="button"
                   className="sidebar-theme-button"

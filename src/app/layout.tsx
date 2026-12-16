@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Anton, Inter } from "next/font/google";
 import "./globals.css";
+import "./desktop-titlebar.css";
 import "./dropdown-overlays.css";
+import { DesktopTitleBar } from "@/components/desktop-titlebar";
 
 const anton = Anton({
   subsets: ["latin"],
@@ -34,7 +36,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en-GB"
       className={`${anton.variable} ${inter.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <DesktopTitleBar />
+        {children}
+      </body>
     </html>
   );
 }

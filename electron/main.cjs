@@ -19,6 +19,8 @@ let tray;
 let isQuitting = false;
 let isShowingOfflinePage = false;
 let loadAttempt = 0;
+let updateCheckInProgress = false;
+let updateStatus = { status: "idle" };
 
 if (!gotSingleInstanceLock) {
   app.quit();
@@ -38,6 +40,38 @@ if (!gotSingleInstanceLock) {
 
   ipcMain.handle("desktop:retry-connection", () => {
     loadSite();
+  });
+  ipcMain.handle("desktop:window:minimize", () => {
+    getMainWindow().minimize();
+  });
+  ipcMain.handle("desktop:window:toggle-maximize", () => {
+    const window = getMainWindow();
+    if (window.isMaximized()) {
+      window.unmaximize();
+    } else {
+      window.maximize();
+    }
+    return window.isMaximized();
+  });
+  ipcMain.handle("desktop:window:close", () => {
+    getMainWindow().close();
+  });
+  ipcMain.handle("desktop:window:is-maximized", () => {
+    return getMainWindow().isMaximized();
+  });
+  ipcMain.handle("desktop:get-sync-status", () => updateStatus);
+  ipcMain.handle("desktop:sync-latest", async () => {
+    const window = getMainWindow();
+    if (!isTrustedUrl(window.webContents.getURL())) {
+      throw new Error("Sync is only available from the trusted attendance site.");
+    }
+
+    window.webContents.reloadIgnoringCache();
+    if (!app.isPackaged) {
+      return publishUpdateStatus({ status: "website-refreshed" });
+    }
+
+    return checkForDesktopUpdates();
   });
 
   app.whenReady().then(() => {
@@ -135,6 +169,13 @@ function configureScreenSharing() {
   });
 }
 
+function getMainWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    throw new Error("The desktop window is not available.");
+  }
+  return mainWindow;
+}
+
 function createTray() {
   const icon = nativeImage.createFromPath(iconPath);
   tray = new Tray(icon);
@@ -186,6 +227,7 @@ function createMainWindow() {
     height: 800,
     minWidth: 1000,
     minHeight: 600,
+    frame: false,
     icon: iconPath,
     autoHideMenuBar: true,
     webPreferences: {
@@ -196,6 +238,13 @@ function createMainWindow() {
     }
   });
   mainWindow.setMenuBarVisibility(false);
+  const notifyWindowState = () => {
+    if (!mainWindow.isDestroyed()) {
+      mainWindow.webContents.send("desktop:window-state", mainWindow.isMaximized());
+    }
+  };
+  mainWindow.on("maximize", notifyWindowState);
+  mainWindow.on("unmaximize", notifyWindowState);
 
   mainWindow.on("close", (event) => {
     if (isQuitting) return;
@@ -251,25 +300,61 @@ function checkForUpdates() {
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on("error", (error) => {
     console.error("Desktop update check failed:", error);
+    publishUpdateStatus({ status: "error" });
+  });
+  autoUpdater.on("update-available", (info) => {
+    publishUpdateStatus({ status: "downloading", version: info.version });
+  });
+  autoUpdater.on("update-not-available", () => {
+    publishUpdateStatus({ status: "up-to-date" });
+  });
+  autoUpdater.on("download-progress", (progress) => {
+    publishUpdateStatus({
+      status: "downloading",
+      percent: progress.percent
+    });
   });
   autoUpdater.on("update-downloaded", (info) => {
     console.info(`Version ${info.version} is ready and will install when the app quits.`);
+    publishUpdateStatus({ status: "downloaded", version: info.version });
   });
 
-  let checkInProgress = false;
   const check = () => {
-    if (checkInProgress) return;
-    checkInProgress = true;
-    autoUpdater.checkForUpdates()
-      .catch((error) => {
-        console.error("Unable to check for desktop updates:", error);
-      })
-      .finally(() => {
-        checkInProgress = false;
-      });
+    checkForDesktopUpdates().catch((error) => {
+      console.error("Unable to check for desktop updates:", error);
+    });
   };
 
   check();
   const updateCheckTimer = setInterval(check, updateCheckIntervalMs);
   updateCheckTimer.unref();
+}
+
+async function checkForDesktopUpdates() {
+  if (!app.isPackaged) return publishUpdateStatus({ status: "website-refreshed" });
+  if (updateCheckInProgress) return updateStatus;
+
+  updateCheckInProgress = true;
+  publishUpdateStatus({ status: "checking" });
+  try {
+    const result = await autoUpdater.checkForUpdates();
+    if (result && !result.isUpdateAvailable) {
+      publishUpdateStatus({ status: "up-to-date" });
+    }
+    return updateStatus;
+  } catch (error) {
+    console.error("Unable to check for desktop updates:", error);
+    publishUpdateStatus({ status: "error" });
+    return updateStatus;
+  } finally {
+    updateCheckInProgress = false;
+  }
+}
+
+function publishUpdateStatus(status) {
+  updateStatus = status;
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.webContents.send("desktop:sync-status", status);
+  }
+  return status;
 }
