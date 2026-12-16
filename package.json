@@ -77,8 +77,9 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "include": "electron/installer.nsh"
     },
     "publish": {
       "provider": "github",

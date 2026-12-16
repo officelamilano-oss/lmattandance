@@ -51,7 +51,8 @@ npm run build
 ```
 
 The x64 NSIS installer is written to `dist-electron/`. It supports choosing an
-installation folder and creates Start menu and desktop shortcuts.
+installation folder, creates a Start menu shortcut, and asks whether to add a
+desktop shortcut.
 
 To change the hosted website, edit `siteUrl` in `electron/config.json`, then
 build a new installer. Keep it on HTTPS and on a domain you control. The GitHub
