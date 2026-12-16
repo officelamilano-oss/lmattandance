@@ -374,18 +374,6 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
                 </div>
                 <button
                   type="button"
-                  className="sidebar-sync-button"
-                  onClick={() => void handleSyncLatest()}
-                  disabled={syncInProgress}
-                >
-                  <RefreshCw className={syncInProgress ? "sidebar-sync-icon is-spinning" : "sidebar-sync-icon"} size={16} />
-                  <span>{syncInProgress ? "Syncing…" : "Sync latest app"}</span>
-                </button>
-                <span className="sidebar-sync-status" role="status" aria-live="polite">
-                  {syncStatusText}
-                </span>
-                <button
-                  type="button"
                   className="sidebar-theme-button"
                   aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
                   title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
@@ -399,6 +387,18 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
                   {darkMode ? <Sun size={19} /> : <Moon size={19} />}
                 </button>
               </div>
+              <button
+                type="button"
+                className="sidebar-sync-button"
+                onClick={() => void handleSyncLatest()}
+                disabled={syncInProgress}
+              >
+                <RefreshCw className={syncInProgress ? "sidebar-sync-icon is-spinning" : "sidebar-sync-icon"} size={16} />
+                <span>{syncInProgress ? "Syncing…" : "Sync latest app"}</span>
+              </button>
+              <span className="sidebar-sync-status" role="status" aria-live="polite">
+                {syncStatusText}
+              </span>
               <button
                 type="button"
                 className="sidebar-logout-button"
