@@ -1,0 +1,16 @@
+Mere current project ko inspect karke ise installable Windows desktop app (.exe) mein package karo. Kisi particular framework ko assume mat karo—pehle project ki language, framework, entry point aur existing build process samjho. Sirf website ka shortcut mat banao; proper desktop app aur installer banao.
+
+Requirements:
+- Project ke liye compatible desktop packaging technology choose karo, jaise Electron, Tauri ya existing native packager. Choice ka reason batao aur current app behavior preserve karo.
+- Windows x64 ke liye setup installer banao. Installation path choose karne ka option aur Start Menu entry rakho.
+- Installer user se poochhe ki Desktop shortcut banana hai ya nahi. User “No” chune toh shortcut na bane, par app phir bhi normally install ho.
+- App ke apne window controls aur branded title bar rakho, agar chosen technology support karti ho. Minimize, maximize/restore aur close behavior sahi ho.
+- Agar app web-based hai, toh hosted website content ko refresh/sync karne ka option rakho. Dhyan rahe: website update aur desktop EXE update alag cheezein hain.
+- EXE updates ke liye GitHub Releases ya project ke existing update provider ka secure updater use karo. App source code ko runtime par Git se pull karke update na kare. Update background mein download ho aur safely app band hone par install ho.
+- GitHub Actions workflow ho toh woh versioned release aur platform ke zaroori installer/update metadata publish kare, taaki installed app updates detect kar sake.
+- Existing user data/settings ko update ya uninstall ke dauran bina wajah delete na karo.
+- Production build mein developer tools/Inspect ko default se disable rakho, jab tak project ko unki zaroorat na ho.
+- Secrets ya credentials ko source code, EXE, logs, GitHub commits ya shared files mein mat daalo. `.env` aur `.env.local` ko inspect, print ya package mat karo; zaroori secrets ko secure environment variables mein hi rakho.
+- Existing web/app build ko todne ke bajaye desktop build ka alag command rakho.
+
+Kaam karne se pehle repository inspect karo. Phir implementation, installer build aur relevant tests/validation complete karo. Exact build commands aur generated installer ka path batao. Koi build fail ho toh uska asli error aur fix batao. GitHub par push ya release publish karne se pehle meri permission lo.

@@ -21,6 +21,7 @@ let isShowingOfflinePage = false;
 let loadAttempt = 0;
 let updateCheckInProgress = false;
 let updateStatus = { status: "idle" };
+const repairMode = process.argv.includes("--repair");
 
 if (!gotSingleInstanceLock) {
   app.quit();
@@ -29,9 +30,7 @@ if (!gotSingleInstanceLock) {
 
   app.on("second-instance", () => {
     if (!mainWindow || mainWindow.isDestroyed()) return;
-    if (!mainWindow.isVisible()) mainWindow.show();
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
+    resetMainWindowToHome(true);
   });
 
   app.on("before-quit", () => {
@@ -80,6 +79,9 @@ if (!gotSingleInstanceLock) {
     createTray();
     createMainWindow();
     checkForUpdates();
+    if (repairMode) {
+      void runRepairCheck();
+    }
   }).catch((error) => {
     console.error("Unable to start the desktop app:", error);
     app.quit();
@@ -176,6 +178,16 @@ function getMainWindow() {
   return mainWindow;
 }
 
+function resetMainWindowToHome(showWindow = false) {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  loadSite(siteUrl.href);
+  if (showWindow) {
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.show();
+    mainWindow.focus();
+  }
+}
+
 function createTray() {
   const icon = nativeImage.createFromPath(iconPath);
   tray = new Tray(icon);
@@ -195,9 +207,7 @@ function updateTrayMenu() {
     {
       label: "Open",
       click: () => {
-        if (!mainWindow || mainWindow.isDestroyed()) return;
-        mainWindow.show();
-        mainWindow.focus();
+        resetMainWindowToHome(true);
       }
     },
     {
@@ -250,6 +260,16 @@ function createMainWindow() {
     if (isQuitting) return;
     event.preventDefault();
     mainWindow.hide();
+    loadSite(siteUrl.href);
+  });
+
+  mainWindow.webContents.on("before-input-event", (event, input) => {
+    if (!app.isPackaged) return;
+    const devToolsShortcut =
+      input.key === "F12" ||
+      (input.control && input.shift && input.key.toLowerCase() === "i") ||
+      (input.control && input.shift && input.key.toLowerCase() === "j");
+    if (devToolsShortcut) event.preventDefault();
   });
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
@@ -317,6 +337,9 @@ function checkForUpdates() {
   autoUpdater.on("update-downloaded", (info) => {
     console.info(`Version ${info.version} is ready and will install when the app quits.`);
     publishUpdateStatus({ status: "downloaded", version: info.version });
+    if (repairMode) {
+      setImmediate(() => autoUpdater.quitAndInstall(false, true));
+    }
   });
 
   const check = () => {
@@ -348,6 +371,24 @@ async function checkForDesktopUpdates() {
     return updateStatus;
   } finally {
     updateCheckInProgress = false;
+  }
+}
+
+async function runRepairCheck() {
+  try {
+    const status = await checkForDesktopUpdates();
+    if (status.status === "up-to-date" || status.status === "website-refreshed") {
+      await dialog.showMessageBox(mainWindow, {
+        type: "info",
+        title: "Repair La Milano Attendance",
+        message: "The app installation is ready.",
+        detail: "No new desktop update was needed. The app has been reopened on the main page.",
+        buttons: ["OK"],
+        noLink: true
+      });
+    }
+  } catch (error) {
+    console.error("Repair check failed:", error);
   }
 }
 

@@ -43,11 +43,16 @@
         Delete "$newDesktopLink"
       ${EndIf}
     ${EndIf}
+    CreateShortCut "$SMPROGRAMS\La Milano Attendance\Repair La Milano Attendance.lnk" "$appExe" "--repair" "$appExe" 0 "" "" "Repair La Milano Attendance"
+    ClearErrors
+    WinShell::SetLnkAUMI "$SMPROGRAMS\La Milano Attendance\Repair La Milano Attendance.lnk" "${APP_ID}"
     System::Call 'shell32::SHChangeNotify(i, i, i, i) v (0x08000000, 0, 0, 0)'
   !macroend
 !endif
 
 !macro customUnInstall
+  Delete "$SMPROGRAMS\La Milano Attendance\Repair La Milano Attendance.lnk"
+  RMDir "$SMPROGRAMS\La Milano Attendance"
   ${ifNot} ${isUpdated}
     WinShell::UninstShortcut "$oldDesktopLink"
     Delete "$oldDesktopLink"
