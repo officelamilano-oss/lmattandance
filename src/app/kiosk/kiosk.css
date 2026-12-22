@@ -81,6 +81,13 @@
   flex: 1 1 auto;
 }
 
+.kiosk-employee-panel.is-searching > .kiosk-employee-list {
+  max-height: 70vh;
+  align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 320px));
+  justify-content: start;
+}
+
 .kiosk-sr-only {
   position: absolute;
   width: 1px;
@@ -188,10 +195,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  font-size: 14px;
+  font-weight: 600;
   padding: 0 12px;
   border: 1px solid var(--status-absent-label);
   border-radius: 10px;
-  background: var(--status-absent-bg);
+  /* background: var(--lightningcss-light, #c42a3f0e) var(--lightningcss-dark, #ff8a9aa6); */
   color: var(--status-absent-label);
   cursor: pointer;
   list-style: none;
@@ -348,10 +357,11 @@
   min-height: 46px;
   align-items: center;
   gap: 8px;
+  font-size: 13px;
   padding: 9px 13px;
   border: 1px solid var(--status-absent-label);
   border-radius: 10px;
-  background: var(--status-absent-bg);
+  /* background: var(--status-absent-bg); */
   color: var(--status-absent-label);
   box-sizing: border-box;
 }
@@ -390,6 +400,7 @@
 .kiosk-employee-list {
   display: grid;
   max-height: 70vh;
+  align-content: start;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 10px;
     overflow: auto;
@@ -404,6 +415,7 @@
   gap: 12px;
   padding: 12px 14px;
   border: 1px solid var(--border);
+    /* border: 1px solid #585858 ; */
   border-radius: 12px;
   background: var(--surface);
   color: var(--text);

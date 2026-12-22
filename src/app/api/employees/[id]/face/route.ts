@@ -10,7 +10,10 @@ import type {
   EmployeeFaceTemplateDocument,
 } from "@/lib/models";
 import {
+  compareFaceDescriptors,
+  decryptFaceDescriptor,
   encryptFaceDescriptor,
+  FACE_MATCH_THRESHOLD,
   FACE_CONSENT_VERSION,
   getFaceEncryptionKey,
   isFaceDescriptor,
@@ -104,6 +107,39 @@ export async function PUT(
       await readJson<Record<string, unknown>>(request),
     );
     getFaceEncryptionKey();
+    const faceTemplates = await access.db
+      .collection<EmployeeFaceTemplateDocument>("employeeFaceTemplates")
+      .find(
+        {
+          outletId: access.employee.outletId,
+          employeeId: { $ne: access.employee._id },
+        },
+        { projection: { employeeId: 1, encryptedDescriptor: 1 } },
+      )
+      .toArray();
+    for (const template of faceTemplates) {
+      const distance = compareFaceDescriptors(
+        input.descriptor,
+        decryptFaceDescriptor(template.encryptedDescriptor),
+      );
+      if (distance <= FACE_MATCH_THRESHOLD) {
+        const owner = await access.db
+          .collection<EmployeeDocument>("employees")
+          .findOne(
+            { _id: template.employeeId, active: true },
+            { projection: { employeeCode: 1, fullName: 1 } },
+          );
+        const ownerLabel = owner
+          ? `${owner.employeeCode} · ${owner.fullName}`
+          : "another employee";
+        return NextResponse.json(
+          {
+            error: `This face is already enrolled for ${ownerLabel}. It cannot be enrolled again.`,
+          },
+          { status: 409 },
+        );
+      }
+    }
     const now = new Date();
     const template: EmployeeFaceTemplateDocument = {
       _id: new ObjectId(),

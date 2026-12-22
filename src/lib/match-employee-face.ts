@@ -60,7 +60,7 @@ export async function matchEmployeeFace(
   if (
     !best ||
     best.distance > FACE_MATCH_THRESHOLD ||
-    (candidates[1] && candidates[1].distance - best.distance < 0.04)
+    (candidates[1] && candidates[1].distance - best.distance < 0.08)
   )
     return null;
   return best.employee;

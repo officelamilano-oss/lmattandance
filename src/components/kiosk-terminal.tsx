@@ -274,7 +274,7 @@ export function KioskTerminal() {
     setEnrollmentBusy(true);
     setError("");
     try {
-      const descriptor = await getFaceDescriptor(video, false);
+      const descriptor = await getFaceDescriptor(video, true);
       const response = await fetch(
         `/api/employees/${selectedEmployee.id}/face`,
         {
@@ -565,7 +565,9 @@ export function KioskTerminal() {
         </section>
       ) : (
         <>
-          <section className="panel kiosk-employee-panel kiosk-content">
+          <section
+            className={`panel kiosk-employee-panel kiosk-content${employeeSearch.trim() ? " is-searching" : ""}`}
+          >
             <div className="panel-heading kiosk-employee-heading">
               <h2>Select employee</h2>
               <div className="kiosk-selector-row">

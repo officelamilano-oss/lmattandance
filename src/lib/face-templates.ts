@@ -6,7 +6,7 @@ import {
 
 export const FACE_DESCRIPTOR_LENGTH = 128;
 export const FACE_CONSENT_VERSION = "v1";
-export const FACE_MATCH_THRESHOLD = 0.5;
+export const FACE_MATCH_THRESHOLD = 0.45;
 
 export interface EncryptedFaceDescriptor {
   iv: string;

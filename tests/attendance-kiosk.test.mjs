@@ -13,6 +13,7 @@ import {
   compareFaceDescriptors,
   decryptFaceDescriptor,
   encryptFaceDescriptor,
+  FACE_MATCH_THRESHOLD,
   isFaceDescriptor,
 } from "../src/lib/face-templates.ts";
 import { employeeShiftSchema } from "../src/lib/validation/business.ts";
@@ -202,6 +203,7 @@ test("face descriptors are validated, encrypted, decrypted, and compared", () =>
     const encrypted = encryptFaceDescriptor(descriptor);
     assert.deepEqual(decryptFaceDescriptor(encrypted), descriptor);
     assert.equal(compareFaceDescriptors(descriptor, descriptor), 0);
+    assert.equal(FACE_MATCH_THRESHOLD, 0.45);
     assert.equal(isFaceDescriptor(descriptor), true);
     assert.equal(isFaceDescriptor([1, 2, 3]), false);
   } finally {
