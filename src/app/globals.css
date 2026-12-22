@@ -3499,6 +3499,107 @@ td strong {
     color: #1A1A1A!important
 }
 
+.content-area .advance-table table td,
+.content-area .advance-table table th {
+    padding-left: 6px;
+    padding-right: 6px;
+}
+
+.content-area .advance-table table td:last-child,
+.content-area .advance-table table th:last-child {
+    width: 180px;
+    min-width: 180px;
+    padding-left: 4px;
+    padding-right: 4px;
+}
+
+.content-area .advance-table table td:last-child > .toolbar,
+.content-area .advance-table table th:last-child > .toolbar {
+    flex-wrap: nowrap;
+    width: max-content;
+    max-width: none;
+    align-items: center;
+    gap: 5px;
+}
+
+.content-area .advance-table table td:last-child > .toolbar > .button {
+    width: max-content;
+    min-width: max-content;
+    white-space: nowrap;
+}
+
+.content-area .advance-table .advance-actions-toolbar {
+    display: flex !important;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    width: 172px !important;
+    max-width: none !important;
+    align-items: stretch !important;
+    justify-content: center !important;
+    gap: 5px !important;
+}
+
+.content-area .advance-table .advance-actions-primary,
+.content-area .advance-table .advance-actions-secondary {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 5px !important;
+}
+
+.content-area .advance-table .advance-actions-primary {
+    width: 172px !important;
+}
+
+.content-area .advance-table .advance-actions-secondary {
+    width: 172px !important;
+}
+
+.content-area .advance-table .advance-actions-secondary > .button {
+    width: 100% !important;
+    justify-content: center !important;
+}
+
+.content-area .advance-table .advance-actions-secondary > .advance-reject-button,
+.content-area .advance-table .advance-actions-secondary > .advance-reject-button:hover:not(:disabled),
+.content-area .advance-table .advance-actions-secondary > .advance-reject-button:focus {
+    border-color: #9A0002 !important;
+    background: #9A0002 !important;
+    color: #FFFFFF !important;
+}
+
+.content-area .advance-table table th:last-child,
+.content-area .advance-table table td:last-child {
+    width: 180px !important;
+    min-width: 180px !important;
+    max-width: 180px !important;
+}
+
+.content-area .advance-table .advance-actions-toolbar > .button {
+    width: auto !important;
+    min-width: 0 !important;
+    min-height: 34px !important;
+    padding: 7px 9px !important;
+    gap: 4px !important;
+    white-space: nowrap !important;
+    font-size: 10px !important;
+}
+
+@media (max-width: 760px) {
+    .content-area .advance-table table th:last-child,
+    .content-area .advance-table table td:last-child {
+        width: 210px !important;
+        min-width: 210px !important;
+        max-width: 210px !important;
+    }
+
+    .content-area .advance-table .advance-actions-toolbar {
+        width: 200px !important;
+        row-gap: 6px !important;
+        column-gap: 5px !important;
+    }
+}
+
 .dashboard-charts {
     display: grid;
     grid-template-columns: minmax(260px, .8fr) minmax(0, 1.7fr);
@@ -10877,6 +10978,48 @@ tbody tr:hover {
     min-width: 0;
 }
 
+.content-area > .advance-controls-row {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.content-area > .advance-controls-row .advance-record-trigger {
+    width: auto;
+    min-width: 150px;
+    min-height: 38px;
+    padding-inline: 14px;
+}
+
+.content-area > .advance-controls-row > .button-secondary {
+    min-height: 38px;
+    padding-inline: 12px;
+    white-space: nowrap;
+}
+
+.content-area > .advance-controls-row .advance-status-filter,
+.content-area > .advance-controls-row .advance-outlet-filter {
+    width: 220px;
+    min-width: 220px;
+    margin-left: 0;
+}
+
+.content-area > .advance-controls-row .advance-outlet-filter select,
+.content-area > .advance-controls-row .advance-status-filter select {
+    height: 38px;
+}
+
+.content-area > .advance-controls-row .advance-outlet-filter {
+    margin-left: auto;
+}
+
+.content-area > .advance-controls-row .advance-refresh-trigger {
+    flex: 0 0 38px;
+    width: 38px;
+    height: 38px;
+}
+
 .refreshing-notice {
     display: inline-flex;
     width: fit-content;
@@ -10923,18 +11066,38 @@ u {
     }
 
     .content-area > .advance-controls-row {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 10px;
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 8px;
+        overflow-x: auto;
     }
 
     .content-area > .advance-controls-row .advance-record-trigger,
-    .content-area > .advance-controls-row .advance-status-filter {
-        width: 100%;
+    .content-area > .advance-controls-row .advance-status-filter,
+    .content-area > .advance-controls-row .advance-outlet-filter {
+        width: auto;
         min-width: 0;
+        margin-left: 0;
     }
 
     .content-area > .advance-controls-row .advance-record-trigger {
-        padding-inline: 10px;
+        flex: 0 0 120px;
+        padding-inline: 8px;
+    }
+
+    .content-area > .advance-controls-row > .button-secondary {
+        flex: 0 0 125px;
+        padding-inline: 8px;
+    }
+
+    .content-area > .advance-controls-row .advance-status-filter,
+    .content-area > .advance-controls-row .advance-outlet-filter {
+        flex: 0 0 150px;
+        margin-left: 0;
+    }
+
+    .content-area > .advance-controls-row .advance-refresh-trigger {
+        flex: 0 0 38px;
     }
 
     .advances-toolbar {

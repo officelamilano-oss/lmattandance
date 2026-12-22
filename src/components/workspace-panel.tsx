@@ -580,6 +580,7 @@
     const [advanceStatus, setAdvanceStatus] = useState<
       "ALL" | "PENDING" | "APPROVED" | "REJECTED"
     >("ALL");
+    const [advancePageSize, setAdvancePageSize] = useState<number | "all">(10);
     const [isAdvanceFormOpen, setIsAdvanceFormOpen] = useState(false);
     const [advanceOutletId, setAdvanceOutletId] = useState("");
     const [advanceEmployeeId, setAdvanceEmployeeId] = useState("");
@@ -650,7 +651,12 @@
             user.role,
           ]);
         case "advances":
-          return JSON.stringify([page, advanceStatus, selectedOutlet]);
+          return JSON.stringify([
+            page,
+            advancePageSize,
+            advanceStatus,
+            selectedOutlet,
+          ]);
         case "loans":
         case "salary":
           return JSON.stringify([month, selectedOutlet]);
@@ -661,7 +667,7 @@
       }
     })();
 
-    async function reload(signal?: AbortSignal) {
+    async function reload(signal?: AbortSignal, quiet = false) {
       if (!signal) {
         activeReloadController.current?.abort();
         const controller = new AbortController();
@@ -670,9 +676,9 @@
       }
       const reloadId = ++attendanceReloadId.current;
       if (section !== "dashboard") {
-        if (!loading) setRefreshing(true);
+        if (!loading && !quiet) setRefreshing(true);
       } else {
-        setDashboardFetching(true);
+        if (!quiet) setDashboardFetching(true);
       }
       setError("");
       const commitData = (nextData: WorkspaceData) => {
@@ -754,15 +760,47 @@
           }
         }
         if (section === "advances") {
-          const advanceParams = new URLSearchParams({ page: String(page) });
+          const requestPageSize =
+            advancePageSize === "all" ? 100 : advancePageSize;
+          const advancePage = advancePageSize === "all" ? 1 : page;
+          const advanceParams = new URLSearchParams({
+            page: String(advancePage),
+            pageSize: String(requestPageSize),
+          });
           if (selectedOutlet) advanceParams.set("outletId", selectedOutlet);
           if (advanceStatus !== "ALL")
             advanceParams.set("status", advanceStatus);
-          const [advances, employees, outlets] = await Promise.all([
-            request<WorkspaceData>(
-              `/api/advances?${advanceParams.toString()}`,
-              { signal },
-            ),
+          const firstAdvances = await request<WorkspaceData>(
+            `/api/advances?${advanceParams.toString()}`,
+            { signal },
+          );
+          let advances = firstAdvances;
+          if (advancePageSize === "all") {
+            const pageCount = Math.ceil(
+              (firstAdvances.total ?? 0) / requestPageSize,
+            );
+            const remaining = await Promise.all(
+              Array.from(
+                { length: Math.max(0, pageCount - 1) },
+                (_, index) => {
+                  const params = new URLSearchParams(advanceParams);
+                  params.set("page", String(index + 2));
+                  return request<WorkspaceData>(
+                    `/api/advances?${params.toString()}`,
+                    { signal },
+                  );
+                },
+              ),
+            );
+            advances = {
+              ...firstAdvances,
+              advances: [firstAdvances, ...remaining].flatMap(
+                (result) => result.advances ?? [],
+              ),
+              page: 1,
+            };
+          }
+          const [employees, outlets] = await Promise.all([
             fetchAllEmployees(signal),
             clientRequestCache
               .get(user.email, "/api/outlets", 120_000, fetchOutletList)
@@ -1140,7 +1178,7 @@
       try {
         await request(url, { method, body: JSON.stringify(body) });
         setSuccess(successMessage);
-        await reload();
+        void reload(undefined, true);
         return true;
       } catch (caught) {
         setError(
@@ -1180,7 +1218,7 @@
       <div
         className={`toolbar${section === "advances" ? " advances-toolbar" : ""}`}
       >
-        {outletSelect}
+        {section !== "advances" && outletSelect}
         {section === "dashboard" && (
           <>
             <RoundedSelect
@@ -2346,6 +2384,7 @@
                   <h3>Installments</h3>
                   {loanHistory.installments.length ? (
                     <DataTable
+                      className="advance-table"
                       headers={[
                         "Payroll month",
                         "Opening",
@@ -2673,7 +2712,7 @@
             );
           }
         }
-        await reload();
+        void reload(undefined, true);
         if (failedOutlets.length || failedEmployees.length) {
           setError(
             `${submittedOutlets} outlet(s) submitted and ${draftOutlets} draft(s) saved; ${failedOutlets.length + failedEmployees.length} failed. ${[...failedOutlets, ...failedEmployees].join(" ")}`,
@@ -2763,7 +2802,7 @@
             ? "Employee request approved."
             : "Employee request rejected.",
         );
-        await reload();
+        void reload(undefined, true);
       } catch (caught) {
         setError(
           caught instanceof Error
@@ -2817,7 +2856,7 @@
             ? `${result.approvedCount} pending advance(s) approved.`
             : "There are no pending advances to approve.",
         );
-        await reload();
+        void reload(undefined, true);
       } catch (caught) {
         setError(
           caught instanceof Error
@@ -2953,7 +2992,7 @@
                         ) && (
                         <button
                           type="button"
-                          className="button button-small"
+                          className="button button-small advance-edit-button"
                           onMouseEnter={() =>
                             prefetchEmployeeDetail(
                               employee._id,
@@ -3298,7 +3337,7 @@
           <PageHead
             title="Advances"
             description="Record staff advances. Approved items are deducted once during payroll generation."
-            action={toolbar}
+            action={undefined}
           />
           <Notice error={error} success={success} refreshing={refreshing} />
           {(data.pendingCount ?? 0) > 0 && (
@@ -3326,6 +3365,30 @@
             >
                 <Plus size={16} /> Record advance
             </button>
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={dashboardExportBusy !== null}
+              onClick={() =>
+                void exportDashboardAttendance("xlsx", {
+                  from: date,
+                  to: date,
+                  outletIds: selectedOutlet ? [selectedOutlet] : null,
+                  employeeId: "",
+                })
+              }
+            >
+              {dashboardExportBusy === "xlsx" ? (
+                <LoaderCircle className="spin" size={16} />
+              ) : (
+                <FileSpreadsheet size={16} />
+              )}
+              Attendance Excel
+            </button>
+            <label className="field advance-outlet-filter">
+              <span>Outlet</span>
+              {outletSelect}
+            </label>
             <label className="field advance-status-filter">
               <span>Filter advances</span>
               <RoundedSelect
@@ -3347,6 +3410,15 @@
                 <option value="REJECTED">Rejected</option>
               </RoundedSelect>
             </label>
+            <button
+              type="button"
+              className="icon-button advance-refresh-trigger"
+              title="Refresh"
+              aria-label="Refresh"
+              onClick={() => void reload()}
+            >
+              <RefreshCw size={17} />
+            </button>
           </div>
           {isAdvanceFormOpen && (
             <div className="advance-modal-backdrop">
@@ -3470,12 +3542,13 @@
             <DataTable
               headers={[
                 "Date",
+                "Outlet",
                 "Employee",
                 "Amount",
                 "Given by",
                 "Reference",
                 "Status",
-                <div className="toolbar" key="actions-header">
+                <div className="toolbar advance-actions-toolbar" key="actions-header">
                   <span>Actions</span>
                   {user.permissions.includes("advances.approve") &&
                     (advanceStatus === "ALL" || advanceStatus === "PENDING") &&
@@ -3496,6 +3569,12 @@
               ]}
               rows={(data.advances ?? []).map((item) => [
                 formatDate(item.date),
+                (() => {
+                  const outlet = data.outlets?.find(
+                    (candidate) => candidate._id === item.outletId,
+                  );
+                  return outlet?.name ?? item.outletId;
+                })(),
                 item.employeeName ?? String(item.employeeId),
                 currency(item.amount),
                 item.givenBy,
@@ -3510,83 +3589,92 @@
                       ? "Rejected"
                       : "Pending"}
                 </span>,
-                <div key="actions" className="toolbar">
-                  {!item.payrollRecordId &&
-                    user.permissions.includes("advances.write") &&
-                    (item.status === "PENDING" || user.role === "MAIN_ADMIN") && (
-                      <AdvanceEdit
-                        item={item}
-                        busy={busy}
-                        userRole={user.role}
-                        onSave={(input) =>
-                          mutate(`/api/advances/${item._id}`, input, "PATCH")
-                        }
-                      />
-                    )}
-                  {(item.status === "PENDING" ||
-                    item.status === "APPROVED") &&
-                    !item.payrollRecordId &&
-                    user.permissions.includes("advances.approve") && (
-                      <>
-                        {item.status === "PENDING" && (
+                <div key="actions" className="toolbar advance-actions-toolbar">
+                  <div className="advance-actions-primary">
+                    {!item.payrollRecordId &&
+                      user.permissions.includes("advances.write") &&
+                      (item.status === "PENDING" || user.role === "MAIN_ADMIN") && (
+                        <AdvanceEdit
+                          item={item}
+                          busy={busy}
+                          userRole={user.role}
+                          onSave={(input) =>
+                            mutate(`/api/advances/${item._id}`, input, "PATCH")
+                          }
+                        />
+                      )}
+                    {!item.payrollRecordId &&
+                      user.permissions.includes("advances.write") && (
+                        <button
+                          type="button"
+                          className="button button-small button-danger advance-delete-button"
+                          disabled={busy}
+                          onClick={() => {
+                            setError("");
+                            setAdvanceToDelete(item);
+                          }}
+                        >
+                          <Trash2 size={14} /> Delete
+                        </button>
+                      )}
+                  </div>
+                  <div className="advance-actions-secondary">
+                    {(item.status === "PENDING" ||
+                      item.status === "APPROVED") &&
+                      !item.payrollRecordId &&
+                      user.permissions.includes("advances.approve") && (
+                        <>
+                          {item.status === "PENDING" && (
+                            <button
+                              className="button button-small advance-approve-button"
+                              disabled={busy}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    "Approve this advance for one-time payroll deduction?",
+                                  )
+                                )
+                                  void mutate(
+                                    `/api/advances/${item._id}`,
+                                    { action: "APPROVE" },
+                                    "PATCH",
+                                  );
+                              }}
+                            >
+                              <Check size={14} /> Approve
+                            </button>
+                          )}
                           <button
-                            className="button button-small advance-approve-button"
+                            className="button button-small advance-reject-button"
                             disabled={busy}
+                            style={{
+                              backgroundColor: "#9A0002",
+                              borderColor: "#9A0002",
+                              color: "#FFFFFF",
+                            }}
                             onClick={() => {
                               if (
                                 window.confirm(
-                                  "Approve this advance for one-time payroll deduction?",
+                                  item.status === "APPROVED"
+                                    ? "Mark this approved advance as rejected? It will no longer be included in payroll."
+                                    : "Reject this advance? It will not be included in payroll.",
                                 )
                               )
                                 void mutate(
                                   `/api/advances/${item._id}`,
-                                  { action: "APPROVE" },
+                                  { action: "REJECT" },
                                   "PATCH",
                                 );
                             }}
                           >
-                            <Check size={14} /> Approve
+                            <X size={14} />{" "}
+                            {item.status === "APPROVED"
+                              ? "Mark as rejected"
+                              : "Reject"}
                           </button>
-                        )}
-                        <button
-                          className="button button-small advance-reject-button"
-                          disabled={busy}
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                item.status === "APPROVED"
-                                  ? "Mark this approved advance as rejected? It will no longer be included in payroll."
-                                  : "Reject this advance? It will not be included in payroll.",
-                              )
-                            )
-                              void mutate(
-                                `/api/advances/${item._id}`,
-                                { action: "REJECT" },
-                                "PATCH",
-                              );
-                          }}
-                        >
-                          <X size={14} />{" "}
-                          {item.status === "APPROVED"
-                            ? "Mark as rejected"
-                            : "Reject"}
-                        </button>
-                      </>
-                    )}
-                  {!item.payrollRecordId &&
-                    user.permissions.includes("advances.write") && (
-                      <button
-                        type="button"
-                        className="button button-small button-danger advance-delete-button"
-                        disabled={busy}
-                        onClick={() => {
-                          setError("");
-                          setAdvanceToDelete(item);
-                        }}
-                      >
-                        <Trash2 size={14} /> Delete
-                      </button>
-                    )}
+                        </>
+                      )}
+                  </div>
                   {item.status === "REJECTED" &&
                     user.permissions.includes("advances.approve") && (
                       <>
@@ -3632,10 +3720,16 @@
               ])}
               rowKeys={(data.advances ?? []).map((item) => item._id)}
               empty="No advances recorded for this period."
-              page={page}
-              pageSize={25}
+              page={advancePageSize === "all" ? 1 : page}
+              pageSize={advancePageSize}
+              pageSizeOptions={[10, 25, 50, 100]}
+              allPageSizeFirst
               total={data.total ?? 0}
               onPageChange={setPage}
+              onPageSizeChange={(nextPageSize) => {
+                setAdvancePageSize(nextPageSize);
+                setPage(1);
+              }}
             />
           )}
           {advanceToDelete && (
@@ -6086,18 +6180,24 @@
     onFilterChange: (filter: "ALL" | "P" | "A" | "HD" | "WO" | "UNMARKED") => void;
   }) {
     const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(10);
+    const [pageSize, setPageSize] = useState<number | "all">(10);
     const filteredEmployees = employees.filter((employee) => {
       if (filter === "ALL") return true;
       if (filter === "UNMARKED") return employee.status === null;
       return employee.status === filter;
     });
-    const pageCount = Math.max(1, Math.ceil(filteredEmployees.length / pageSize));
+    const pageCount =
+      pageSize === "all"
+        ? 1
+        : Math.max(1, Math.ceil(filteredEmployees.length / pageSize));
     const currentPage = Math.min(page, pageCount);
-    const visibleEmployees = filteredEmployees.slice(
-      (currentPage - 1) * pageSize,
-      currentPage * pageSize,
-    );
+    const visibleEmployees =
+      pageSize === "all"
+        ? filteredEmployees
+        : filteredEmployees.slice(
+            (currentPage - 1) * pageSize,
+            currentPage * pageSize,
+          );
 
     return (
       <section className="panel dashboard-checkins-panel">
@@ -6220,6 +6320,7 @@
               setPageSize(nextPageSize);
               setPage(1);
             }}
+            allowAll
           />
         )}
       </section>
@@ -7105,6 +7206,7 @@
                 Rows per page
                 <RoundedSelect
                   aria-label="Rows per page"
+                  className="table-page-size-select"
                   value={pageSize}
                   onChange={(event) =>
                     onPageSizeChange(
@@ -7157,16 +7259,23 @@
     total,
     onPageChange,
     onPageSizeChange,
+    allowAll = false,
   }: {
     page: number;
-    pageSize: number;
+    pageSize: number | "all";
     total: number;
     onPageChange: (page: number) => void;
-    onPageSizeChange: (pageSize: number) => void;
+    onPageSizeChange: (pageSize: number | "all") => void;
+    allowAll?: boolean;
   }) {
-    const pageCount = Math.max(1, Math.ceil(total / pageSize));
-    const firstItem = (page - 1) * pageSize + 1;
-    const lastItem = Math.min(page * pageSize, total);
+    const pageCount =
+      pageSize === "all"
+        ? 1
+        : Math.max(1, Math.ceil(total / pageSize));
+    const firstItem =
+      total === 0 ? 0 : pageSize === "all" ? 1 : (page - 1) * pageSize + 1;
+    const lastItem =
+      pageSize === "all" ? total : Math.min(page * pageSize, total);
 
     return (
       <div className="panel-footer dashboard-table-pagination">
@@ -7178,14 +7287,22 @@
             Rows per page
             <RoundedSelect
               aria-label="Rows per page"
+              className="table-page-size-select"
               value={pageSize}
-              onChange={(event) => onPageSizeChange(Number(event.target.value))}
+              onChange={(event) =>
+                onPageSizeChange(
+                  event.target.value === "all"
+                    ? "all"
+                    : Number(event.target.value),
+                )
+              }
             >
               {TABLE_PAGE_SIZES.map((size) => (
                 <option key={size} value={size}>
                   {size}
                 </option>
               ))}
+              {allowAll && <option value="all">All</option>}
             </RoundedSelect>
           </label>
           <button
@@ -9367,7 +9484,7 @@
             total={rows.length}
             onPageChange={setPage}
             onPageSizeChange={(nextPageSize) => {
-              setPageSize(nextPageSize);
+              if (nextPageSize !== "all") setPageSize(nextPageSize);
               setPage(1);
             }}
           />

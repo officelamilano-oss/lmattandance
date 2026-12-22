@@ -46,10 +46,13 @@ function getMenuPosition(
     window.innerWidth - 12,
     modalRect?.right ?? window.innerWidth,
   );
-  const width = Math.min(
-    Math.max(rect.width, 280),
-    boundaryRight - boundaryLeft,
-  );
+  const compactMenu = trigger.classList.contains("table-page-size-select");
+  const width = compactMenu
+    ? Math.min(Math.max(rect.width, 84), boundaryRight - boundaryLeft)
+    : Math.min(
+        Math.max(rect.width, 280),
+        boundaryRight - boundaryLeft,
+      );
   const left = Math.max(
     boundaryLeft,
     Math.min(rect.left, boundaryRight - width),
