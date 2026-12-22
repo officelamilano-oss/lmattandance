@@ -1,99 +1,182 @@
 # La Milano Attendance Windows Desktop App
 
-The Electron app is a small desktop shell around the hosted site. It does not
-bundle the Next.js website, so website deployments are visible without
-rebuilding or reinstalling the desktop app.
+This repository packages the existing La Milano Attendance website as a Windows
+desktop application with Electron. The desktop app is a shell around the hosted
+Next.js site, so normal web deployments do not require rebuilding or
+reinstalling the Windows app.
 
-## Requirements
+## Desktop requirements
 
-- Windows 10 or later (64-bit)
-- Node.js 22 or later and npm
-- Access to the `officelamilano-oss/lmattandance` GitHub repository to publish
-  auto-updates
+- Windows 10 or newer, x64
+- Node.js 22 or newer and npm
+- HTTPS access to the hosted La Milano Attendance website
+- Access to publish GitHub Releases for the configured `officelamilano-oss/lmattandance` repository
+
+The Electron approach was selected because the existing application is a
+web-based Next.js project and Electron provides a Windows installer, native
+window controls, tray behavior, and electron-builder update support without
+changing the website.
 
 ## Folder structure
 
 ```text
 electron/
-  package.json      Minimal packaged app manifest (no website dependencies)
-  config.json       Hosted website URL
-  main.cjs          Window, permissions, tray, updates, and startup behavior
-  preload.cjs       Restricted bridge for the offline-page retry button
+  package.json      Electron packaged-app manifest
+  config.json       Hosted HTTPS website URL
+  main.cjs          Window, permissions, tray, sync, and updater behavior
+  preload.cjs       Restricted preload bridge
   offline.html      Offline fallback screen
-  offline.js        Offline retry button
-  icon.ico          Windows app and installer icon made from public/logo.png
+  offline.js        Offline retry behavior
+  icon.ico          Application and installer icon
 ```
 
-## Install and test
+Do not place database credentials, auth secrets, passwords, or environment
+values in `electron/config.json`, source control, logs, or installer packages.
+Keep `.env` and `.env.local` local and server-side.
 
-From the repository root, install the dependencies and start the desktop app:
+## Repository setup
+
+Install project dependencies before starting or building the desktop app:
 
 ```powershell
 npm install
+```
+
+For normal website development:
+
+```powershell
+npm run dev
+```
+
+For the hosted Next.js production build:
+
+```powershell
+npm run build:web
+npm run start:web
+```
+
+The desktop build must not replace or break the existing web build. It uses
+separate Electron and installer commands.
+
+## Run the desktop app
+
+```powershell
 npm start
 ```
 
-`npm start` opens the hosted site in the Electron window. For normal website
-development, use `npm run dev`; for the Next.js production build and server,
-use `npm run build:web` and `npm run start:web`.
+`npm start` opens the configured hosted site in the development Electron shell.
+The desktop updater is disabled for local development runs.
 
-The app asks for camera and microphone permission on the hosted site. Screen
-sharing displays a native chooser so the user selects a screen or window.
-Close the window to keep the app in the system tray; choose **Quit** to exit.
-The tray menu's **Launch at startup** checkbox controls Windows auto-launch.
+The app uses a branded title bar with minimize, maximize/restore, and close
+controls. Closing the window hides the app in the system tray. **Quit** in the
+tray menu fully exits the app and allows a downloaded application update to be
+installed. The tray menu also controls launch at startup.
+
+The hosted site can be refreshed separately from application updates. Website
+changes published by Vercel or another host appear in the desktop shell without
+rebuilding the `.exe`.
 
 ## Build the Windows installer
 
-Run the build on Windows:
+Build the installer on Windows:
 
 ```powershell
 npm run build:desktop
 ```
 
-The x64 NSIS installer is written to `dist-electron/`. It supports choosing an
-installation folder, creates a Start menu shortcut, and asks whether to add a
-desktop shortcut.
+The generated x64 NSIS installer is written to `dist-electron/`. The installer:
 
-Use `npm run build` (or `npm run build:web`) for the hosted Next.js website.
-Use `npm run build:desktop` only for the Windows installer.
+- Allows choosing an installation folder
+- Creates a Start menu shortcut
+- Asks whether to create a desktop shortcut
+- Leaves the app installed normally even when the user declines the desktop shortcut
+- Preserves existing application user data and settings during update or uninstall
 
-To change the hosted website, edit `siteUrl` in `electron/config.json`, then
-build a new installer. Keep it on HTTPS and on a domain you control. The GitHub
-update repository is configured in the root `package.json`'s `build.publish`
-section.
+Use `npm run build:desktop` only for the Electron installer. Use
+`npm run build` or `npm run build:web` for the Next.js website.
 
-## Automatic GitHub Releases and updates
+## Configure the hosted website
 
-The `.github/workflows/desktop-release.yml` workflow builds a Windows installer
-and publishes a versioned GitHub Release for every push to `main` or the
-current `roshan-work` branch. It also supports manual runs from the GitHub
-Actions tab. Each workflow run gets a unique patch version in the `0.1.x`
-series; this version change exists only in the CI build and is not committed
-back to the source branch.
+Edit only the `siteUrl` value in `electron/config.json`:
 
-Allow the repository's `GITHUB_TOKEN` to write repository contents under
-**Settings → Actions → General → Workflow permissions**. The workflow uses
-that token to publish the installer, `latest.yml`, and update package files.
-No personal token needs to be stored in the repository.
+```json
+{
+  "siteUrl": "https://your-hosted-domain.example"
+}
+```
 
-Installed apps check for updates at startup and every 15 minutes, then download
-new versions in the background. To install a downloaded update, choose **Quit**
-from the tray menu; the installer applies it and reopens the app. Closing the
-window only hides the app in the tray, so it does not install the update yet.
-Updates are disabled for `npm start` development runs. Publish the first GitHub
-Release before expecting installed copies to update.
+The URL must use HTTPS and belong to the organization. Changing the hosted
+website URL requires rebuilding and reinstalling the desktop shell.
 
-Website-only changes deploy through the hosted website and show up in the
-desktop app without an app release or reinstall. For application source changes
-that are deployed by Vercel, no new `.exe` is required. The GitHub workflow
-creates a new `.exe` release for every push to `main`, including wrapper,
-configuration, dependency, and website-source changes.
+The application update repository is configured in the root `package.json`
+under `build.publish`. It is separate from the hosted website URL.
 
-## Security notes
+## Automatic updates
 
-Only the configured HTTPS site origin is allowed to use camera, microphone,
-notifications, and screen capture or navigate inside the app. Other web links
-open in the default browser. Electron context isolation and sandboxing are
-enabled, Node integration is disabled, and the preload exposes only the
-offline retry, custom window controls, and app-sync actions. Do not put
-credentials or secrets in `config.json`.
+GitHub Releases and electron-builder's secure updater provide desktop
+application updates. The installed app:
+
+- Checks for updates at startup
+- Checks again every 15 minutes
+- Downloads update packages in the background
+- Applies a downloaded update when the app is fully quit
+- Reopens the app after the installer completes
+
+Closing the window only hides the app in the tray and does not install an
+downloaded update.
+
+The application source must not be pulled with Git at runtime, and the desktop
+app must not update itself by copying source files or secrets.
+
+## GitHub Actions release workflow
+
+The `.github/workflows/desktop-release.yml` workflow builds and publishes:
+
+- A Windows x64 NSIS installer
+- `latest.yml`
+- electron-builder update metadata and package files
+
+The workflow supports:
+
+- Pushes to `main`
+- Pushes to `roshan-work`
+- Manual workflow dispatch
+
+Repository **Settings → Actions → General → Workflow permissions** must allow
+the workflow `GITHUB_TOKEN` to write repository contents. No personal token or
+secret should be committed to the repository.
+
+Every workflow run produces a versioned patch release for the CI build. The
+workflow version change is build-only and is not committed back to the source
+branch.
+
+Publish the first GitHub Release before expecting an installed copy to find
+and download updates.
+
+## Security and permissions
+
+- Only the configured HTTPS origin may use camera, microphone, notifications,
+  and screen capture inside the app.
+- External web links open in the user's default browser.
+- Electron context isolation and sandboxing stay enabled.
+- Node integration remains disabled.
+- The preload bridge exposes only the approved offline retry, window-control,
+  and sync actions.
+- Developer tools and Inspect remain disabled in packaged production builds.
+- Existing local Electron and website user data are not deleted by update or
+  uninstall operations.
+
+## Validation
+
+Run the relevant checks after desktop or website changes:
+
+```powershell
+npm test
+npm run lint
+npm run build:web
+npm run build:desktop
+```
+
+Before a GitHub push or Release publication, review and test the generated
+installer in `dist-electron/`. Do not push commits or publish releases unless
+the user explicitly approves it.
