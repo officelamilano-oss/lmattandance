@@ -3505,6 +3505,43 @@ td strong {
     padding-right: 6px;
 }
 
+.content-area .advance-table table {
+    width: 100%;
+    table-layout: fixed;
+}
+
+.content-area .advance-table table th:nth-child(1),
+.content-area .advance-table table td:nth-child(1),
+.content-area .advance-table table th:nth-child(2),
+.content-area .advance-table table td:nth-child(2),
+.content-area .advance-table table th:nth-child(3),
+.content-area .advance-table table td:nth-child(3),
+.content-area .advance-table table th:nth-child(4),
+.content-area .advance-table table td:nth-child(4),
+.content-area .advance-table table th:nth-child(5),
+.content-area .advance-table table td:nth-child(5),
+.content-area .advance-table table th:nth-child(6),
+.content-area .advance-table table td:nth-child(6),
+.content-area .advance-table table th:nth-child(7),
+.content-area .advance-table table td:nth-child(7) {
+    width: 110px;
+}
+
+.content-area .advance-table table th:nth-child(1),
+.content-area .advance-table table td:nth-child(1),
+.content-area .advance-table table th:nth-child(2),
+.content-area .advance-table table td:nth-child(2),
+.content-area .advance-table table th:nth-child(3),
+.content-area .advance-table table td:nth-child(3),
+.content-area .advance-table table th:nth-child(4),
+.content-area .advance-table table td:nth-child(4),
+.content-area .advance-table table th:nth-child(5),
+.content-area .advance-table table td:nth-child(5),
+.content-area .advance-table table th:nth-child(6),
+.content-area .advance-table table td:nth-child(6) {
+    width: calc((100% - 290px) / 6);
+}
+
 .content-area .advance-table table td:last-child,
 .content-area .advance-table table th:last-child {
     width: 180px;
@@ -3516,7 +3553,7 @@ td strong {
 .content-area .advance-table table td:last-child > .toolbar,
 .content-area .advance-table table th:last-child > .toolbar {
     flex-wrap: nowrap;
-    width: max-content;
+    width: 172px;
     max-width: none;
     align-items: center;
     gap: 5px;
@@ -3562,10 +3599,25 @@ td strong {
 
 .content-area .advance-table .advance-actions-secondary > .advance-reject-button,
 .content-area .advance-table .advance-actions-secondary > .advance-reject-button:hover:not(:disabled),
-.content-area .advance-table .advance-actions-secondary > .advance-reject-button:focus {
+.content-area .advance-table .advance-actions-secondary > .advance-reject-button:focus,
+.content-area .advance-table .advance-actions-secondary > .advance-reject-button:active {
     border-color: #9A0002 !important;
     background: #9A0002 !important;
     color: #FFFFFF !important;
+    box-shadow: none !important;
+}
+
+.content-area .advance-table .advance-actions-secondary > button.advance-reject-button-solid,
+.content-area .advance-table .advance-actions-secondary > button.advance-reject-button-solid:hover,
+.content-area .advance-table .advance-actions-secondary > button.advance-reject-button-solid:focus,
+.content-area .advance-table .advance-actions-secondary > button.advance-reject-button-solid:active,
+.content-area .advance-table .advance-actions-secondary > button.advance-reject-button-solid:disabled {
+    border-color: #9A0002 !important;
+    background: #9A0002 !important;
+    background-color: #9A0002 !important;
+    color: #FFFFFF !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
 }
 
 .content-area .advance-table table th:last-child,
@@ -3586,6 +3638,16 @@ td strong {
 }
 
 @media (max-width: 760px) {
+    .content-area .advance-table table th:not(:last-child),
+    .content-area .advance-table table td:not(:last-child) {
+        width: calc((100% - 210px) / 7) !important;
+    }
+
+    .content-area .advance-table table th:nth-child(7),
+    .content-area .advance-table table td:nth-child(7) {
+        width: 110px !important;
+    }
+
     .content-area .advance-table table th:last-child,
     .content-area .advance-table table td:last-child {
         width: 210px !important;
@@ -3597,6 +3659,96 @@ td strong {
         width: 200px !important;
         row-gap: 6px !important;
         column-gap: 5px !important;
+        margin-left: 0 !important;
+    }
+}
+
+.content-area .advance-table table {
+    width: 100% !important;
+    table-layout: auto !important;
+}
+
+.content-area .advance-table table th,
+.content-area .advance-table table td {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    white-space: nowrap;
+}
+
+.content-area .advance-table table th:nth-child(7),
+.content-area .advance-table table td:nth-child(7) {
+    width: 84px !important;
+    min-width: 84px !important;
+    text-align: center;
+}
+
+.content-area .advance-table table th:last-child,
+.content-area .advance-table table td:last-child {
+    width: 172px !important;
+    min-width: 172px !important;
+    max-width: 172px !important;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+}
+
+.content-area .advance-table table td:last-child {
+    text-align: left;
+}
+
+.content-area .advance-table table th:nth-child(7),
+.content-area .advance-table table td:nth-child(7) {
+    padding-right: 0 !important;
+    text-align: right;
+}
+
+.content-area .advance-table table th:last-child,
+.content-area .advance-table table td:last-child {
+    padding-left: 0 !important;
+    width: 290px !important;
+    min-width: 290px !important;
+    max-width: 290px !important;
+}
+
+.content-area .advance-table .advance-actions-toolbar {
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    width: 282px !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    margin-left: 0 !important;
+}
+
+.content-area .advance-table .advance-actions-primary {
+    width: auto !important;
+    flex: 0 0 auto !important;
+}
+
+.content-area .advance-table .advance-actions-secondary {
+    width: auto !important;
+    flex: 0 0 auto !important;
+}
+
+.content-area .advance-table .advance-actions-secondary > .button {
+    width: auto !important;
+}
+
+@media (max-width: 760px) {
+    .content-area .advance-table table th:last-child,
+    .content-area .advance-table table td:last-child {
+        width: 210px !important;
+        min-width: 210px !important;
+        max-width: 210px !important;
+    }
+
+    .content-area .advance-table .advance-actions-toolbar {
+        flex-direction: column !important;
+        width: 200px !important;
+    }
+
+    .content-area .advance-table .advance-actions-secondary,
+    .content-area .advance-table .advance-actions-secondary > .button {
+        width: 100% !important;
     }
 }
 

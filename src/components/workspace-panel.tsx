@@ -3645,7 +3645,7 @@
                             </button>
                           )}
                           <button
-                            className="button button-small advance-reject-button"
+                            className="button button-small advance-reject-button advance-reject-button-solid"
                             disabled={busy}
                             style={{
                               backgroundColor: "#9A0002",
