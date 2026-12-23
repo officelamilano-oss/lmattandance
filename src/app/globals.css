@@ -8480,6 +8480,13 @@ select option:disabled {
     gap: 16px;
 }
 
+.notification-drawer-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+}
+
 .notification-drawer-header h2 {
     margin: 0;
     color: var(--ink);
@@ -14074,6 +14081,29 @@ button, a, [role="button"], select, summary, label { touch-action: manipulation;
 .dd-panel::-webkit-scrollbar-thumb {
     border-radius: 999px;
     background: color-mix(in srgb, var(--text) 35%, transparent);
+}
+
+.dd-panel.dd-panel-compact {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    min-height: 58px;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    overflow-y: hidden;
+}
+
+.dd-panel.dd-panel-compact .dd-item {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 42px;
+    justify-content: center;
+    padding: 0;
+}
+
+.dd-panel.dd-panel-compact .dd-item[aria-selected="true"]::before {
+    display: none;
 }
 
 .dd-item {

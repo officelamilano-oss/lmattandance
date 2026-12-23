@@ -143,6 +143,7 @@ export interface LoanView {
   repaidAmount?: number;
   status?: "ACTIVE" | "PAUSED" | "COMPLETED";
   completedAt?: string;
+  createdAt?: string;
   completionReason?: string;
   completionAmount?: number;
   currentPayrollMonth?: string;

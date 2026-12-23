@@ -100,10 +100,7 @@
     ATTENDANCE_EXPORT_DEFAULT_HIDDEN_COLUMNS,
     getAttendanceExportColumns,
   } from "@/lib/reports/attendance-export-columns";
-  import {
-    expectedCompletionMonth,
-    loanScheduleSummary,
-  } from "@/lib/payroll/loans";
+  import { loanScheduleSummary } from "@/lib/payroll/loans";
   import { formatDate, formatDateTime } from "@/lib/date-format";
 
   const permissionLabels = new Map<Permission, string>(
@@ -624,6 +621,7 @@
     const [loanFormEndMonth, setLoanFormEndMonth] = useState(getIndiaMonth);
     const [loanHistory, setLoanHistory] = useState<{
       employeeName: string;
+      loans: LoanView[];
       installments: Array<Record<string, unknown>>;
       transactions: Array<Record<string, unknown>>;
     } | null>(null);
@@ -2368,7 +2366,7 @@
               >
                 <header className="advance-modal-heading">
                   <div>
-                    <h2 id="loan-history-title">Repayment history</h2>
+                    <h2 id="loan-history-title">Loan details and repayment history</h2>
                     <p>{loanHistory.employeeName}</p>
                   </div>
                   <button
@@ -2381,11 +2379,29 @@
                   </button>
                 </header>
                 <div className="salary-manage-content">
+                  <h3>Loan details</h3>
+                  {loanHistory.loans.map((loan) => (
+                    <div className="panel" key={loan._id}>
+                      <div style={{ padding: 12 }}>
+                        <strong>Loan ID: {loan._id}</strong>
+                        <div className="sub-cell">
+                          Start: {loan.deductionStartMonth ?? "—"} · Original: {currency(loan.totalAmount)}
+                        </div>
+                        <div className="sub-cell">
+                          Remaining: {currency(loan.outstandingAmount)} · Repaid: {currency(loan.repaidAmount ?? 0)}
+                        </div>
+                        <div className="sub-cell">
+                          Monthly: {currency(loan.monthlyDeductionAmount ?? 0)} · Status: {loan.status === "ACTIVE" || (!loan.status && loan.outstandingAmount > 0) ? "ONGOING" : loan.status ?? "COMPLETED"}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                   <h3>Installments</h3>
                   {loanHistory.installments.length ? (
                     <DataTable
                       className="advance-table"
                       headers={[
+                        "Loan ID",
                         "Payroll month",
                         "Opening",
                         "Scheduled",
@@ -2397,6 +2413,7 @@
                         "Recorded",
                       ]}
                       rows={loanHistory.installments.map((entry) => [
+                        String(entry.loanId ?? ""),
                         String(entry.payrollMonth ?? ""),
                         currency(Number(entry.openingBalance)),
                         currency(Number(entry.scheduledDeduction)),
@@ -2420,6 +2437,7 @@
                   {loanHistory.transactions.length ? (
                     <DataTable
                       headers={[
+                        "Loan ID",
                         "Date",
                         "Type",
                         "Amount",
@@ -2429,6 +2447,7 @@
                         "Action by",
                       ]}
                       rows={loanHistory.transactions.map((entry) => [
+                        String(entry.loanId ?? ""),
                         String(entry.transactionDate ?? ""),
                         String(entry.type ?? ""),
                         currency(Number(entry.amount)),
@@ -3897,20 +3916,74 @@
             .some((value) => value!.toLowerCase().includes(query));
         return statusMatches && searchMatches;
       });
-      async function showLoanHistory(loan: LoanView) {
-        try {
-          const history = await request<{
-            installments: Array<Record<string, unknown>>;
-            transactions: Array<Record<string, unknown>>;
-          }>(`/api/loans/${loan._id}/actions`);
-          setLoanHistory({ employeeName: loan.employeeName ?? loan.employeeCode ?? "", ...history });
-        } catch (caught) {
-          setError(caught instanceof Error ? caught.message : "Unable to load repayment history.");
+      const groupedLoansByEmployee = new Map<
+        string,
+        LoanView & { loanCount: number; loans: LoanView[] }
+      >();
+      visibleLoans.forEach((loan) => {
+        const key = loan.employeeId || `${loan.employeeCode}-${loan.outletId}`;
+        const existing = groupedLoansByEmployee.get(key);
+        if (!existing) {
+          groupedLoansByEmployee.set(key, {
+            ...loan,
+            loanCount: 1,
+            loans: [loan],
+            totalAmount: loan.totalAmount,
+            outstandingAmount: loan.outstandingAmount,
+            repaidAmount: loan.repaidAmount ?? 0,
+            monthlyDeductionAmount: loan.monthlyDeductionAmount ?? 0,
+          });
+          return;
         }
-      }
-      function openLoanAction(loan: LoanView, action: LoanActionName) {
-        setLoanAction({ loan, action });
-      }
+        existing.loans.push(loan);
+        existing.loanCount += 1;
+        existing.totalAmount += loan.totalAmount;
+        existing.outstandingAmount += loan.outstandingAmount;
+        existing.repaidAmount =
+          (existing.repaidAmount ?? 0) + (loan.repaidAmount ?? 0);
+        existing.monthlyDeductionAmount =
+          (existing.monthlyDeductionAmount ?? 0) +
+          (loan.monthlyDeductionAmount ?? 0);
+        existing.notes =
+          [existing.notes, loan.notes].filter(Boolean).filter(
+            (note, index, all) => all.indexOf(note) === index,
+          ).join(" · ") || "—";
+        const outletCodes = [existing.outletCode, loan.outletCode].filter(
+          (code, index, all): code is string =>
+            Boolean(code) && all.indexOf(code) === index,
+        );
+        existing.outletCode = outletCodes.join(", ");
+        if (
+          loan.status === "PAUSED" ||
+          existing.status === "PAUSED"
+        ) existing.status = "PAUSED";
+        else if (
+          loan.status === "ACTIVE" ||
+          (!loan.status && loan.outstandingAmount > 0) ||
+          existing.status === "ACTIVE" ||
+          (!existing.status && existing.outstandingAmount > 0)
+        ) existing.status = "ACTIVE";
+        else existing.status = "COMPLETED";
+        existing.currentScheduledDeduction =
+          (existing.currentScheduledDeduction ?? 0) +
+          (loan.currentScheduledDeduction ?? 0);
+        existing.currentActualDeduction =
+          (existing.currentActualDeduction ?? 0) +
+          (loan.currentActualDeduction ?? 0);
+        const statuses = [
+          existing.currentInstallmentStatus,
+          loan.currentInstallmentStatus,
+        ];
+        existing.currentInstallmentStatus =
+          statuses.includes("POSTED")
+            ? "POSTED"
+            : statuses.includes("SCHEDULED")
+              ? "SCHEDULED"
+              : statuses.includes("PAUSED")
+                ? "PAUSED"
+                : "NOT_DUE";
+      });
+      const groupedVisibleLoans = Array.from(groupedLoansByEmployee.values());
       async function submitLoanAction(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         if (!loanAction) return;
@@ -4250,33 +4323,28 @@
                 "Original loan",
                 "Remaining balance",
                 "Monthly deduction",
+                "Status",
                 "Notes",
                 "Actions",
               ]}
-              rows={visibleLoans
+              rows={groupedVisibleLoans
                 .slice((page - 1) * 25, page * 25)
-                .map((loan: LoanView) => [
+                .map((loan) => [
                 <span key="employee">
                   <strong>{loan.employeeName}</strong>
                   <span className="sub-cell">{loan.employeeCode}</span>
                   <span className="sub-cell">
                     Repaid: {currency(loan.repaidAmount ?? 0)}
                   </span>
-                  {loan.outstandingAmount > 0 &&
-                    loan.monthlyDeductionAmount &&
-                    loan.deductionStartMonth && (
-                      <span className="sub-cell">
-                        Expected completion:{" "}
-                        {expectedCompletionMonth({
-                          balance: loan.outstandingAmount,
-                          monthlyDeductionAmount: loan.monthlyDeductionAmount,
-                          startMonth:
-                            loan.deductionStartMonth > month
-                              ? loan.deductionStartMonth
-                              : month,
-                        }) ?? "—"}
-                      </span>
-                    )}
+                  <span className="sub-cell">
+                    {loan.loanCount} {loan.loanCount === 1 ? "loan" : "loans"}
+                  </span>
+                </span>,
+                loan.outletCode ?? "",
+                currency(loan.totalAmount),
+                currency(loan.outstandingAmount),
+                currency(loan.monthlyDeductionAmount ?? 0),
+                <span key="status">
                   <span
                     className={`badge ${
                       loan.status === "PAUSED"
@@ -4294,88 +4362,225 @@
                       : loan.status ?? "COMPLETED"}
                   </span>
                   <span className="sub-cell">
-                      {loan.currentPayrollMonth}:{" "}
-                      {loan.currentInstallmentStatus ?? "NOT_DUE"}
-                      {loan.currentInstallmentStatus === "POSTED"
-                        ? ` · ${currency(loan.currentActualDeduction)}`
-                        : loan.currentInstallmentStatus === "SCHEDULED"
-                          ? ` · ${currency(loan.currentScheduledDeduction)}`
-                          : ""}
+                    {loan.currentPayrollMonth}:{" "}
+                    {loan.currentInstallmentStatus ?? "NOT_DUE"}
+                    {loan.currentInstallmentStatus === "POSTED"
+                      ? ` · ${currency(loan.currentActualDeduction)}`
+                      : loan.currentInstallmentStatus === "SCHEDULED"
+                        ? ` · ${currency(loan.currentScheduledDeduction)}`
+                        : ""}
                   </span>
                 </span>,
-                loan.outletCode ?? "",
-                currency(loan.totalAmount),
-                currency(loan.outstandingAmount),
-                currency(loan.monthlyDeductionAmount ?? 0),
                 loan.notes || "—",
                 <div key="actions" className="loan-row-actions">
-                  <RoundedSelect
-                    className="loan-action-select"
-                    aria-label={`Actions for ${loan.employeeName ?? loan.employeeCode}`}
-                    value=""
-                    disabled={busy}
-                    onChange={(event) => {
-                      const action = event.target.value;
-                      event.currentTarget.value = "";
-                      if (action === "EDIT") setLoanToEdit(loan);
-                      else if (action === "HISTORY")
-                        void showLoanHistory(loan);
-                      else if (action === "SKIP")
-                        openLoanAction(loan, "SKIP");
-                      else if (action === "PAUSE")
-                        openLoanAction(loan, "PAUSE");
-                      else if (action === "RESUME")
-                        openLoanAction(loan, "RESUME");
-                      else if (action === "ADJUST")
-                        openLoanAction(loan, "ADJUST");
-                      else if (action === "CLOSE")
-                        openLoanAction(loan, "CLOSE");
-                      else if (action === "REVERSE")
-                        openLoanAction(loan, "REVERSE");
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    onClick={() => {
+                      const existing = document.getElementById(
+                        "loan-details-modal",
+                      );
+                      existing?.remove();
+                      const backdrop = document.createElement("div");
+                      backdrop.id = "loan-details-modal";
+                      backdrop.className = "advance-modal-backdrop";
+                      const modal = document.createElement("section");
+                      modal.className = "advance-modal";
+                      modal.setAttribute("role", "dialog");
+                      modal.setAttribute("aria-modal", "true");
+                      const heading = document.createElement("header");
+                      heading.className = "advance-modal-heading";
+                      const headingText = document.createElement("div");
+                      const title = document.createElement("h2");
+                      title.textContent = "Loan details";
+                      const employeeName = document.createElement("p");
+                      employeeName.textContent =
+                        loan.employeeName ?? loan.employeeCode ?? "";
+                      headingText.append(title, employeeName);
+                      const close = document.createElement("button");
+                      close.type = "button";
+                      close.className = "icon-button";
+                      close.setAttribute("aria-label", "Close loan details");
+                      close.textContent = "×";
+                      close.addEventListener("click", () => backdrop.remove());
+                      heading.append(headingText, close);
+                      const content = document.createElement("div");
+                      content.className = "salary-manage-content";
+                      const combined = document.createElement("div");
+                      combined.className = "panel";
+                      combined.style.padding = "12px";
+                      const combinedTitle = document.createElement("strong");
+                      combinedTitle.textContent = "Combined loan summary";
+                      const combinedDetails = document.createElement("div");
+                      combinedDetails.className = "sub-cell";
+                      combinedDetails.style.marginTop = "6px";
+                      const combinedTotal = loan.loans.reduce(
+                        (sum, item) => sum + item.totalAmount,
+                        0,
+                      );
+                      const combinedRepaid = loan.loans.reduce(
+                        (sum, item) => sum + (item.repaidAmount ?? 0),
+                        0,
+                      );
+                      const combinedRemaining = loan.loans.reduce(
+                        (sum, item) => sum + item.outstandingAmount,
+                        0,
+                      );
+                      const combinedMonthly = loan.loans.reduce(
+                        (sum, item) =>
+                          sum + (item.monthlyDeductionAmount ?? 0),
+                        0,
+                      );
+                      combinedDetails.textContent =
+                        `Total loan: ${currency(combinedTotal)} · ` +
+                        `Cut so far: ${currency(combinedRepaid)} · ` +
+                        `Remaining: ${currency(combinedRemaining)} · ` +
+                        `Monthly deduction: ${currency(combinedMonthly)}`;
+                      combined.append(combinedTitle, combinedDetails);
+                      content.append(combined);
+                      loan.loans.forEach((individualLoan, loanIndex) => {
+                        const card = document.createElement("div");
+                        card.className = "panel";
+                        card.style.padding = "12px";
+                        card.style.position = "relative";
+                        const id = document.createElement("strong");
+                        id.textContent = `Loan ${loanIndex + 1}`;
+                        id.style.paddingRight = "100px";
+                        const original = document.createElement("div");
+                        original.className = "sub-cell";
+                        const startDate = individualLoan.createdAt
+                          ? formatDate(String(individualLoan.createdAt))
+                          : individualLoan.deductionStartMonth ?? "—";
+                        original.textContent =
+                          `Loan start: ${startDate} · Repayment month: ${individualLoan.deductionStartMonth ?? "—"}`;
+                        const totals = document.createElement("div");
+                        totals.className = "sub-cell";
+                        totals.textContent =
+                          `Total loan: ${currency(individualLoan.totalAmount)} · ` +
+                          `Cut so far: ${currency(individualLoan.repaidAmount ?? 0)} · ` +
+                          `Remaining: ${currency(individualLoan.outstandingAmount)} · ` +
+                          `Monthly deduction: ${currency(individualLoan.monthlyDeductionAmount ?? 0)}`;
+                        const status = document.createElement("div");
+                        status.className = "sub-cell";
+                        const loanStatus =
+                          individualLoan.status === "ACTIVE" ||
+                          (!individualLoan.status &&
+                            individualLoan.outstandingAmount > 0)
+                            ? "ONGOING"
+                            : individualLoan.status ?? "COMPLETED";
+                        status.textContent =
+                          `Status: ${loanStatus}` +
+                          (individualLoan.deductionEndMonth
+                            ? ` · Expected end: ${individualLoan.deductionEndMonth}`
+                            : "");
+                        const editButton = document.createElement("button");
+                        editButton.type = "button";
+                        editButton.className = "button button-secondary";
+                        editButton.textContent = "Edit loan";
+                        editButton.disabled =
+                          individualLoan.status === "COMPLETED" ||
+                          individualLoan.outstandingAmount <= 0;
+                        editButton.style.position = "absolute";
+                        editButton.style.top = "12px";
+                        editButton.style.right = "12px";
+                        editButton.style.minHeight = "34px";
+                        editButton.style.padding = "0 10px";
+                        editButton.addEventListener("click", () => {
+                          backdrop.remove();
+                          setLoanToEdit(individualLoan);
+                        });
+                        const historyTitle = document.createElement("strong");
+                        historyTitle.style.display = "block";
+                        historyTitle.style.marginTop = "10px";
+                        historyTitle.textContent = "Month-wise deduction history";
+                        const historyBody = document.createElement("div");
+                        historyBody.className = "sub-cell";
+                        historyBody.textContent = "Loading deduction history...";
+                        card.append(
+                          id,
+                          editButton,
+                          original,
+                          totals,
+                          status,
+                          historyTitle,
+                          historyBody,
+                        );
+                        content.append(card);
+
+                        void fetch(`/api/loans/${individualLoan._id}/actions`)
+                          .then(async (response) => {
+                            const payload = await response.json().catch(() => ({}));
+                            if (!response.ok) throw new Error(payload.error ?? "Unable to load loan history.");
+                            return payload as {
+                              installments: Array<Record<string, unknown>>;
+                              transactions: Array<Record<string, unknown>>;
+                            };
+                          })
+                          .then((history) => {
+                            historyBody.replaceChildren();
+                            const installments = [...history.installments].sort((a, b) =>
+                              String(a.payrollMonth ?? "").localeCompare(
+                                String(b.payrollMonth ?? ""),
+                              ),
+                            );
+                            if (!installments.length) {
+                              historyBody.textContent =
+                                "No deductions have been recorded yet.";
+                              return;
+                            }
+                            installments.forEach((entry) => {
+                              const row = document.createElement("div");
+                              row.style.marginTop = "6px";
+                              const month = String(entry.payrollMonth ?? "—");
+                              const actual = Number(entry.actualDeduction ?? 0);
+                              const scheduled = Number(entry.scheduledDeduction ?? 0);
+                              const opening = Number(entry.openingBalance ?? 0);
+                              const closing = Number(entry.closingBalance ?? 0);
+                              const entryStatus = String(entry.status ?? "—");
+                              row.textContent =
+                                `${month} · ${entryStatus} · ` +
+                                `Opening: ${currency(opening)} · ` +
+                                `Scheduled: ${currency(scheduled)} · ` +
+                                `Cut: ${currency(actual)} · ` +
+                                `Remaining: ${currency(closing)}`;
+                              historyBody.append(row);
+                            });
+                            if (history.transactions.length) {
+                              history.transactions.forEach((entry) => {
+                                const row = document.createElement("div");
+                                row.style.marginTop = "6px";
+                                row.textContent =
+                                  `${String(entry.transactionDate ?? "—")} · ` +
+                                  `${String(entry.type ?? "ADJUSTMENT")} · ` +
+                                  `Amount: ${currency(Number(entry.amount ?? 0))} · ` +
+                                  `Remaining: ${currency(Number(entry.balanceAfter ?? 0))}`;
+                                historyBody.append(row);
+                              });
+                            }
+                          })
+                          .catch((caught) => {
+                            historyBody.textContent =
+                              caught instanceof Error
+                                ? caught.message
+                                : "Unable to load loan history.";
+                          });
+                      });
+                      modal.append(heading, content);
+                      backdrop.append(modal);
+                      backdrop.addEventListener("click", (event) => {
+                        if (event.target === backdrop) backdrop.remove();
+                      });
+                      document.body.append(backdrop);
                     }}
                   >
-                    <option value="" disabled>
-                      Choose action…
-                    </option>
-                    <option
-                      value="EDIT"
-                      disabled={
-                        loan.status === "COMPLETED" ||
-                        loan.outstandingAmount <= 0
-                      }
-                    >
-                      Edit repayment terms
-                    </option>
-                    {loan.status !== "COMPLETED" &&
-                      loan.outstandingAmount > 0 && (
-                        <>
-                          {loan.status !== "PAUSED" && (
-                            <option value="SKIP">Skip this month</option>
-                          )}
-                          <option
-                            value={
-                              loan.status === "PAUSED" ? "RESUME" : "PAUSE"
-                            }
-                          >
-                            {loan.status === "PAUSED"
-                              ? "Resume loan"
-                              : "Pause loan"}
-                          </option>
-                          <option value="ADJUST">Adjust balance</option>
-                          <option value="CLOSE">Mark as completed</option>
-                        </>
-                      )}
-                    {loan.currentInstallmentStatus === "POSTED" && (
-                      <option value="REVERSE">Reverse posted installment</option>
-                    )}
-                    <option value="HISTORY">View repayment history</option>
-                  </RoundedSelect>
+                    Loan details
+                  </button>
                 </div>,
                 ])}
               empty="No loans recorded."
               page={page}
               pageSize={25}
-              total={visibleLoans.length}
+              total={groupedVisibleLoans.length}
               onPageChange={setPage}
             />
           )}
@@ -9040,7 +9245,7 @@
     );
     const [localEmployeeId, setLocalEmployeeId] = useState("");
     const [page, setPage] = useState(1);
-    const [pageSize, setPageSize] = useState(10);
+    const [pageSize, setPageSize] = useState<number | "all">(10);
     const selectedOutletIds =
       outletSelection ?? outlets.map((outlet) => outlet._id);
     const allOutletsSelected = outletSelection === null;
@@ -9060,10 +9265,15 @@
     const isFetching =
       externalLoading || (hasLocalFilters && report.isFetching);
     const error = hasLocalFilters ? report.error : "";
-    const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+    const pageCount =
+      pageSize === "all"
+        ? 1
+        : Math.max(1, Math.ceil(rows.length / pageSize));
     const currentPage = Math.min(page, pageCount);
     const visibleRows = paginate
-      ? rows.slice((currentPage - 1) * pageSize, currentPage * pageSize)
+      ? pageSize === "all"
+        ? rows
+        : rows.slice((currentPage - 1) * pageSize, currentPage * pageSize)
       : rows;
     const sum = (getValue: (row: EmployeeAttendanceReportRow) => number) =>
       rows.reduce((total, row) => total + getValue(row), 0);
@@ -9516,9 +9726,10 @@
             page={currentPage}
             pageSize={pageSize}
             total={rows.length}
+            allowAll
             onPageChange={setPage}
             onPageSizeChange={(nextPageSize) => {
-              if (nextPageSize !== "all") setPageSize(nextPageSize);
+              setPageSize(nextPageSize);
               setPage(1);
             }}
           />

@@ -293,6 +293,16 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
     window.localStorage.setItem(storageKey, JSON.stringify(next));
     setDismissedNotifications(next);
   }
+  function clearAllNotifications() {
+    const outstanding = notifications
+      .filter((item) => !dismissedNotifications.includes(item.id))
+      .map((item) => item.id);
+    if (!outstanding.length) return;
+    const storageKey = `dismissed-notifications:v2:${user.email}`;
+    const next = [...new Set([...dismissedNotifications, ...outstanding])];
+    window.localStorage.setItem(storageKey, JSON.stringify(next));
+    setDismissedNotifications(next);
+  }
   const items = navigation.filter((item) => item.always || user.role === "MAIN_ADMIN" || (!item.mainAdminOnly && item.permission !== undefined && user.permissions.includes(item.permission)));
   return (
     <div className={`app-frame${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`}>
@@ -484,15 +494,30 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
                   {notifications.filter((item) => !dismissedNotifications.includes(item.id)).length} outstanding notification{notifications.filter((item) => !dismissedNotifications.includes(item.id)).length === 1 ? "" : "s"}
                 </p>
               </div>
-              <button
-                className="button button-secondary"
-                type="button"
-                onClick={() => {
-                  setNotificationsOpen(false);
-                }}
-              >
-                Close
-              </button>
+              <div className="notification-drawer-header-actions">
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  disabled={
+                    notificationsLoading ||
+                    notifications.filter(
+                      (item) => !dismissedNotifications.includes(item.id),
+                    ).length === 0
+                  }
+                  onClick={clearAllNotifications}
+                >
+                  Clear all
+                </button>
+                <button
+                  className="button button-secondary"
+                  type="button"
+                  onClick={() => {
+                    setNotificationsOpen(false);
+                  }}
+                >
+                  Close
+                </button>
+              </div>
             </header>
             {notificationsLoading ? (
               <p className="notification-drawer-message">Loading notifications…</p>

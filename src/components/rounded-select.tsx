@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ChangeEvent,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   type SelectHTMLAttributes,
@@ -48,16 +49,23 @@ function getMenuPosition(
   );
   const compactMenu = trigger.classList.contains("table-page-size-select");
   const width = compactMenu
-    ? Math.min(Math.max(rect.width, 84), boundaryRight - boundaryLeft)
+    ? Math.min(Math.max(rect.width, 52 * optionCount + 16), boundaryRight - boundaryLeft)
     : Math.min(
         Math.max(rect.width, 280),
         boundaryRight - boundaryLeft,
       );
-  const left = Math.max(
-    boundaryLeft,
-    Math.min(rect.left, boundaryRight - width),
-  );
-  const desiredHeight = Math.min(320, Math.max(80, optionCount * 38 + 16));
+  const left = compactMenu
+    ? Math.max(
+        boundaryLeft,
+        Math.min(rect.right - width - 0, boundaryRight - width),
+      )
+    : Math.max(
+        boundaryLeft,
+        Math.min(rect.left, boundaryRight - width),
+      );
+  const desiredHeight = compactMenu
+    ? 58
+    : Math.min(320, Math.max(80, optionCount * 38 + 16));
   const belowSpace = Math.max(0, boundaryBottom - rect.bottom - 8);
   const aboveSpace = Math.max(0, rect.top - boundaryTop - 8);
   const openAbove =
@@ -138,6 +146,20 @@ export function RoundedSelect({
   );
   const [panelPosition, setPanelPosition] = useState<CSSProperties>();
   const listboxId = `${baseId}-listbox`;
+  const compactSelect = className?.split(/\s+/).includes("table-page-size-select") ?? false;
+  const containerStyle: CSSProperties | undefined = compactSelect
+    ? { ...style, width: "52px" }
+    : style;
+  const triggerStyle: CSSProperties | undefined = compactSelect
+    ? {
+        width: "52px",
+        height: "30px",
+        minWidth: "52px",
+        padding: "0 7px",
+        borderRadius: "5px",
+        fontSize: "10px",
+      }
+    : style;
 
   function getEnabledIndex(index: number, direction: 1 | -1) {
     if (!options.length) return -1;
@@ -162,7 +184,19 @@ export function RoundedSelect({
   }
 
   function chooseOption(option: SelectOption) {
-    if (option.disabled || !nativeRef.current) return;
+    if (option.disabled) return;
+    if (compactSelect) {
+      if (value === undefined) setUncontrolledValue(option.value);
+      setOpen(false);
+      triggerRef.current?.focus();
+      const changeEvent = {
+        target: { value: option.value },
+        currentTarget: { value: option.value },
+      } as ChangeEvent<HTMLSelectElement>;
+      onChange?.(changeEvent);
+      return;
+    }
+    if (!nativeRef.current) return;
     const nativeSelect = nativeRef.current;
     nativeSelect.value = option.value;
     if (value === undefined) setUncontrolledValue(option.value);
@@ -237,28 +271,30 @@ export function RoundedSelect({
   }
 
   return (
-    <div className={`dd${className ? ` ${className}` : ""}`} style={style}>
-      <div className="dd-native-wrapper" aria-hidden="true">
-        <select
-          {...selectProps}
-          ref={nativeRef}
-          id={`${baseId}-native`}
-          className="dd-native"
-          value={value}
-          defaultValue={defaultValue}
-          disabled={disabled}
-          required={required}
-          tabIndex={-1}
-          onInvalid={(event) => {
-            event.preventDefault();
-            triggerRef.current?.focus();
-            openMenu();
-          }}
-          onChange={onChange}
-        >
-          {children}
-        </select>
-      </div>
+    <div className={`dd${className ? ` ${className}` : ""}`} style={containerStyle}>
+      {!compactSelect && (
+        <div className="dd-native-wrapper" aria-hidden="true">
+          <select
+            {...selectProps}
+            ref={nativeRef}
+            id={`${baseId}-native`}
+            className="dd-native"
+            value={value}
+            defaultValue={defaultValue}
+            disabled={disabled}
+            required={required}
+            tabIndex={-1}
+            onInvalid={(event) => {
+              event.preventDefault();
+              triggerRef.current?.focus();
+              openMenu();
+            }}
+            onChange={onChange}
+          >
+            {children}
+          </select>
+        </div>
+      )}
       <button
         ref={triggerRef}
         id={id}
@@ -274,7 +310,7 @@ export function RoundedSelect({
         aria-activedescendant={open && activeIndex >= 0 ? `${listboxId}-option-${activeIndex}` : undefined}
         aria-required={required || undefined}
         title={title}
-        style={style}
+        style={triggerStyle}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={handleKeyDown}
       >
@@ -287,11 +323,18 @@ export function RoundedSelect({
           <div
             ref={panelRef}
             id={listboxId}
-            className="dd-panel"
+            className={`dd-panel${compactSelect ? " dd-panel-compact" : ""}`}
             role="listbox"
             aria-label={ariaLabel}
             aria-labelledby={ariaLabelledBy}
-            style={panelPosition}
+            style={
+              compactSelect
+                ? {
+                    ...panelPosition,
+                    "--dd-compact-columns": options.length,
+                  } as CSSProperties
+                : panelPosition
+            }
           >
             {options.map((option, index) => (
               <div
