@@ -388,6 +388,9 @@ export function VoucherPaper({
       ? formatIndianAmountInWords(totalPaiseOf(data))
       : ""
     : data.words;
+  const highlightWords =
+    highlightField === "words" ||
+    (highlightField === "amount" && data.wordsAuto);
 
   const visibleRows = data.rows
     .map((row, index) => ({ row, index }))
@@ -433,7 +436,7 @@ export function VoucherPaper({
 
       <div
         className="vc-line-row vc-words-row"
-        data-vc-highlight={highlightField === "words" ? "true" : undefined}
+        data-vc-highlight={highlightWords ? "true" : undefined}
       >
         <span className="vc-lbl vc-lbl-2">
           Sum of Rupees

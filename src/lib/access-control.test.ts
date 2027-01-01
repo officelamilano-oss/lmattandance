@@ -5,6 +5,7 @@ import {
   canViewNotes,
   designationPermissionGroups,
   isPermissionToggleOn,
+  legacyOutletDefaultPermissions,
   setPermissionToggle,
 } from "./access-control";
 
@@ -53,4 +54,10 @@ test("voucher creation permission includes submission in the designation editor"
     /submit for approval/i,
   );
   assert.ok(allPermissionValues.includes("voucher.submit"));
+});
+
+test("outlet-user defaults show voucher creation without the voucher list", () => {
+  assert.ok(legacyOutletDefaultPermissions.includes("voucher.create"));
+  assert.ok(legacyOutletDefaultPermissions.includes("voucher.submit"));
+  assert.ok(!legacyOutletDefaultPermissions.includes("voucher.read"));
 });

@@ -1,9 +1,21 @@
+import { Suspense } from "react";
 import "../../../globals.css";
-import { VoucherEditorPage } from "@/components/voucher-pages";
+import {
+  VoucherEditorPage,
+  VoucherPageLoading,
+} from "@/components/voucher-pages";
 import { requireActor } from "@/lib/permissions";
 import { getTodayInIndia } from "@/lib/voucher-format";
 
-export default async function NewVoucherPage() {
+export default function NewVoucherPage() {
+  return (
+    <Suspense fallback={<VoucherPageLoading kind="editor" />}>
+      <NewVoucherContent />
+    </Suspense>
+  );
+}
+
+async function NewVoucherContent() {
   const actor = await requireActor("voucher.create");
   return (
     <VoucherEditorPage

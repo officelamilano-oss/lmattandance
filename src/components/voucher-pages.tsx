@@ -67,6 +67,76 @@ type VoucherOutlet = { _id: string; code: string; name: string; active?: boolean
 type FormRow = { id: string; details: string; amount: string };
 type VoucherForm = Omit<VoucherData, "rows"> & { rows: FormRow[] };
 
+export function VoucherPageLoading({
+  kind,
+}: {
+  kind: "editor" | "approvals";
+}) {
+  const isEditor = kind === "editor";
+  const title = isEditor ? "Create voucher" : "Voucher approvals";
+  return (
+    <div
+      className="content-area voucher-loading"
+      role="status"
+      aria-label={`Loading ${title.toLowerCase()}`}
+      aria-busy="true"
+    >
+      <header className="page-head">
+        <div>
+          <div className="eyebrow">Finance / Vouchers</div>
+          <h1>{title}</h1>
+          <p>
+            {isEditor
+              ? "Preparing your voucher form..."
+              : "Loading approval requests..."}
+          </p>
+        </div>
+        <span className="voucher-loading-indicator" aria-hidden="true">
+          <i />
+          Loading
+        </span>
+      </header>
+      {isEditor ? (
+        <div className="voucher-editor-grid voucher-loading-editor">
+          <section className="panel voucher-loading-form" aria-hidden="true">
+            <div className="voucher-loading-fields">
+              {Array.from({ length: 7 }, (_, index) => (
+                <div
+                  className={`voucher-loading-field${index === 3 ? " is-wide" : ""}`}
+                  key={index}
+                >
+                  <i className="workspace-skeleton-block" />
+                  <i className="workspace-skeleton-block" />
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="panel voucher-loading-preview" aria-hidden="true">
+            <i className="workspace-skeleton-block" />
+          </section>
+        </div>
+      ) : (
+        <section className="panel voucher-loading-list" aria-hidden="true">
+          <div className="voucher-loading-filters">
+            {Array.from({ length: 5 }, (_, index) => (
+              <i className="workspace-skeleton-block" key={index} />
+            ))}
+          </div>
+          <div className="voucher-loading-rows">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div className="voucher-loading-row" key={index}>
+                {Array.from({ length: 6 }, (_, cell) => (
+                  <i className="workspace-skeleton-block" key={cell} />
+                ))}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
 function subscribeToHydration() {
   return () => {};
 }
@@ -184,10 +254,14 @@ function PaperPreview({
     const fit = fitRef.current;
     if (!fit) return;
 
+    const voucherHeightMm = 148.5;
     const updateScale = () => {
-      const scale = Math.min(1, fit.clientWidth / ((210 / 25.4) * 96));
-      fit.style.height = `${((297 / 25.4) * 96) * scale}px`;
+      const sheetWidth = (210 / 25.4) * 96;
+      const scale = Math.min(1, fit.clientWidth / sheetWidth);
+      const left = Math.max(0, (fit.clientWidth - sheetWidth * scale) / 2);
+      fit.style.height = `${((voucherHeightMm / 25.4) * 96) * scale}px`;
       fit.style.setProperty("--vc-paper-preview-scale", String(scale));
+      fit.style.setProperty("--vc-paper-preview-left", `${left}px`);
     };
 
     updateScale();
@@ -200,7 +274,7 @@ function PaperPreview({
     <div className={`vc-page voucher-paper-scope ${VOUCHER_FONT_VARS}`}>
       <div className="vc-paper-preview-fit" ref={fitRef}>
         <div className="vc-paper-preview-scale">
-          <div className="vc-sheet">
+          <div className="vc-sheet is-single-voucher">
             <div className="vc-slot">
               <VoucherPaper
                 data={voucherToPaper(voucher)}
@@ -209,8 +283,6 @@ function PaperPreview({
                 highlightField={highlightField}
               />
             </div>
-            <div className="vc-cut" aria-hidden="true" />
-            <div className="vc-slot" />
           </div>
         </div>
       </div>
@@ -231,6 +303,7 @@ export function VoucherListPage({
   const signature = useVoucherSignature(canSeeSignature);
   const [vouchers, setVouchers] = useState<VoucherView[]>([]);
   const [outlets, setOutlets] = useState<VoucherOutlet[]>([]);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [selected, setSelected] = useState<string[]>([]);
   const [preview, setPreview] = useState<VoucherView | null>(null);
   const [textStyle, setTextStyle] = useState<TextStyle>("normal");
@@ -260,18 +333,23 @@ export function VoucherListPage({
 
   useEffect(() => {
     let active = true;
+    const outletRequest = admin
+      ? requestJson<VoucherOutlet[]>("/api/vouchers/outlets")
+      : Promise.resolve([] as VoucherOutlet[]);
     void (async () => {
       try {
-        await loadVouchers();
-        const outletResult = admin
-          ? await requestJson<VoucherOutlet[]>("/api/outlets")
-          : [];
+        const [, outletResult] = await Promise.all([
+          loadVouchers(),
+          outletRequest,
+        ]);
         if (active) {
           setOutlets(outletResult);
         }
       } catch (caught) {
         if (active)
           setError(caught instanceof Error ? caught.message : "Unable to load vouchers.");
+      } finally {
+        if (active) setInitialLoading(false);
       }
     })();
     return () => {
@@ -349,6 +427,8 @@ export function VoucherListPage({
       ),
     [selected, vouchers],
   );
+
+  if (initialLoading) return <VoucherPageLoading kind="approvals" />;
 
   return (
     <div className="content-area">
@@ -651,7 +731,7 @@ export function VoucherEditorPage({
   useEffect(() => {
     if (!admin || voucherId) return;
     let active = true;
-    void requestJson<VoucherOutlet[]>("/api/outlets")
+    void requestJson<VoucherOutlet[]>("/api/vouchers/outlets?activeOnly=1")
       .then((result) => {
         if (!active) return;
         const activeOutlets = result.filter((outlet) => outlet.active !== false);
@@ -832,7 +912,7 @@ export function VoucherEditorPage({
     };
   }
 
-  async function save(action: "SAVE_DRAFT" | "SUBMIT") {
+  async function save(action: "SAVE_DRAFT" | "SUBMIT" | "APPROVE") {
     setBusy(true);
     setError("");
     setSuccess("");
@@ -860,7 +940,9 @@ export function VoucherEditorPage({
         });
         id = result.voucher._id;
       }
-      if (action === "SUBMIT") {
+      if (action === "APPROVE") {
+        router.push("/admin/vouchers");
+      } else if (action === "SUBMIT") {
         setSuccess("Voucher submitted for approval.");
         if (canReadVouchers) router.push("/vouchers");
         else {
@@ -894,11 +976,7 @@ export function VoucherEditorPage({
   }
 
   if (loading || numberLoading || outletsLoading)
-    return (
-      <div className="content-area">
-        <p>{outletsLoading ? "Loading outlets..." : "Loading voucher..."}</p>
-      </div>
-    );
+    return <VoucherPageLoading kind="editor" />;
 
   return (
     <div className="content-area">
@@ -910,7 +988,15 @@ export function VoucherEditorPage({
             <p className="notice notice-error">Rejected: {existing.rejectReason}</p>
           )}
         </div>
-        <Link className="button button-secondary" href={admin ? "/admin/vouchers" : "/vouchers"}><ArrowLeft size={16} /> {admin ? "Vouchers" : "My vouchers"}</Link>
+        {(admin || canReadVouchers) && (
+          <Link
+            className="button button-secondary"
+            href={admin ? "/admin/vouchers" : "/vouchers"}
+          >
+            <ArrowLeft size={16} />
+            {admin ? "Vouchers" : "My vouchers"}
+          </Link>
+        )}
       </header>
       {(error || success) && <div className={`notice ${error ? "notice-error" : "notice-success"}`}>{error || success}</div>}
       <div className={`vc-page voucher-editor-grid ${VOUCHER_FONT_VARS}`}>
@@ -941,43 +1027,150 @@ export function VoucherEditorPage({
             <label className="vc-field">Voucher no. (auto)<input required readOnly value={form.voucherNumber} onFocus={() => setHighlightedField("voucherNumber")} onBlur={() => setHighlightedField(null)} /></label>
             <label className="vc-field">Date<input required type="date" value={form.date} onFocus={() => setHighlightedField("date")} onBlur={() => setHighlightedField(null)} onChange={(event) => update({ date: event.target.value })} /></label>
           </div>
-          <label className="vc-field">Received from (Outlet Name)<input value={form.receivedFrom} onFocus={() => setHighlightedField("receivedFrom")} onBlur={() => setHighlightedField(null)} onChange={(event) => update({ receivedFrom: event.target.value })} /></label>
-          <label className="vc-field">Sum of Rupees (in words)<input disabled={form.wordsAuto} value={form.wordsAuto ? (totalPaise ? formatIndianAmountInWords(totalPaise) : "") : form.words} onFocus={() => setHighlightedField("words")} onBlur={() => setHighlightedField(null)} onChange={(event) => update({ words: event.target.value })} /></label>
+          <div className="voucher-number-date-row voucher-editor-pair">
+            <label className="vc-field">
+              Received from (Outlet Name)
+              <input
+                value={form.receivedFrom}
+                onFocus={() => setHighlightedField("receivedFrom")}
+                onBlur={() => setHighlightedField(null)}
+                onChange={(event) => update({ receivedFrom: event.target.value })}
+              />
+            </label>
+            <label className="vc-field">
+              Sum of Rupees (in words)
+              <input
+                disabled={form.wordsAuto}
+                value={
+                  form.wordsAuto
+                    ? totalPaise
+                      ? formatIndianAmountInWords(totalPaise)
+                      : ""
+                    : form.words
+                }
+                onFocus={() => setHighlightedField("words")}
+                onBlur={() => setHighlightedField(null)}
+                onChange={(event) => update({ words: event.target.value })}
+              />
+            </label>
+          </div>
           <label className="vc-check">
             <input type="checkbox" checked={form.wordsAuto} onFocus={() => setHighlightedField("words")} onBlur={() => setHighlightedField(null)} onChange={(event) => update({ wordsAuto: event.target.checked })} />
             Total amount ko words mein automatically likhein
           </label>
-          <label className="vc-field">On account of<input value={form.onAccount} onFocus={() => setHighlightedField("onAccount")} onBlur={() => setHighlightedField(null)} onChange={(event) => update({ onAccount: event.target.value })} /></label>
-          <label className="vc-field">NAME<input value={form.name} onFocus={() => setHighlightedField("name")} onBlur={() => setHighlightedField(null)} onChange={(event) => update({ name: event.target.value })} /></label>
+          <div className="voucher-number-date-row voucher-editor-pair">
+            <label className="vc-field">
+              On account of
+              <input
+                value={form.onAccount}
+                onFocus={() => setHighlightedField("onAccount")}
+                onBlur={() => setHighlightedField(null)}
+                onChange={(event) => update({ onAccount: event.target.value })}
+              />
+            </label>
+            <label className="vc-field">
+              NAME
+              <input
+                value={form.name}
+                onFocus={() => setHighlightedField("name")}
+                onBlur={() => setHighlightedField(null)}
+                onChange={(event) => update({ name: event.target.value })}
+              />
+            </label>
+          </div>
           <section className="voucher-detail-rows">
             <h2>Details &amp; amounts</h2>
             {form.rows.map((row, index) => (
               <div className="voucher-detail-row" key={row.id}>
                 <label className="vc-field">Details<input value={row.details} onFocus={() => setHighlightedField("details")} onBlur={() => setHighlightedField(null)} onChange={(event) => updateRow(index, { details: event.target.value })} /></label>
-                <label className="vc-field">Amount (Rs.)<input inputMode="decimal" value={row.amount} onFocus={() => setHighlightedField("amount")} onBlur={() => setHighlightedField(null)} onChange={(event) => updateRow(index, { amount: event.target.value })} /></label>
+                <label className="vc-field">
+                  Amount (Rs.)
+                  <input
+                    inputMode="decimal"
+                    value={row.amount}
+                    onFocus={() => setHighlightedField("amount")}
+                    onBlur={() => setHighlightedField(null)}
+                    onChange={(event) => {
+                      const amount = event.target.value;
+                      if (/^\d*(?:\.\d{0,2})?$/.test(amount))
+                        updateRow(index, { amount });
+                    }}
+                  />
+                </label>
                 <button type="button" className="icon-button" aria-label="Remove detail row" disabled={form.rows.length === 1} onClick={() => update({ rows: form.rows.filter((_, rowIndex) => rowIndex !== index) })}><Trash2 size={15} /></button>
               </div>
             ))}
             <button type="button" className="button button-secondary" disabled={form.rows.length >= 8} onClick={addRow}>Add detail row</button>
             <strong>Total: {formatAmount(totalPaise)}</strong>
           </section>
-          <label className="vc-field">Received by<input value={form.receivedBy} onFocus={() => setHighlightedField("receivedBy")} onBlur={() => setHighlightedField(null)} onChange={(event) => update({ receivedBy: event.target.value })} /></label>
+          <div
+            className={`voucher-number-date-row voucher-editor-pair${
+              admin ? "" : " is-single"
+            }`}
+          >
+            <label className="vc-field">
+              Received by
+              <input
+                value={form.receivedBy}
+                onFocus={() => setHighlightedField("receivedBy")}
+                onBlur={() => setHighlightedField(null)}
+                onChange={(event) => update({ receivedBy: event.target.value })}
+              />
+            </label>
+            {admin && (
+              <label className="vc-field">
+                Approved by label
+                <input
+                  value={form.approvedBy}
+                  onFocus={() => setHighlightedField("approvedBy")}
+                  onBlur={() => setHighlightedField(null)}
+                  onChange={(event) => update({ approvedBy: event.target.value })}
+                />
+              </label>
+            )}
+          </div>
           {admin && (
-            <>
-              <label className="vc-field">Approved by label<input value={form.approvedBy} onFocus={() => setHighlightedField("approvedBy")} onBlur={() => setHighlightedField(null)} onChange={(event) => update({ approvedBy: event.target.value })} /></label>
-              <label className="vc-check"><input type="checkbox" checked={form.showSignature} onFocus={() => setHighlightedField("approvedBy")} onBlur={() => setHighlightedField(null)} onChange={(event) => update({ showSignature: event.target.checked })} /> Show approver signature</label>
-            </>
+            <label className="vc-check">
+              <input
+                type="checkbox"
+                checked={form.showSignature}
+                onFocus={() => setHighlightedField("approvedBy")}
+                onBlur={() => setHighlightedField(null)}
+                onChange={(event) => update({ showSignature: event.target.checked })}
+              />
+              Show approver signature
+            </label>
           )}
           <div className="toolbar">
             {(admin || canReadVouchers) && (
-              <button type="button" className="button button-secondary" disabled={busy || (admin && !selectedOutletId)} onClick={() => void save("SAVE_DRAFT")}>{admin && existing ? "Save changes" : "Save draft"}</button>
+              <button
+                type="button"
+                className={`button ${
+                  admin && !existing
+                    ? "button-primary voucher-create-approve-button"
+                    : "button-secondary"
+                }`}
+                disabled={busy || (admin && !selectedOutletId)}
+                onClick={() =>
+                  void save(admin && !existing ? "APPROVE" : "SAVE_DRAFT")
+                }
+              >
+                {admin && existing
+                  ? "Save changes"
+                  : admin
+                    ? "Create & approve"
+                    : "Save draft"}
+              </button>
             )}
             <button type="button" className="button button-secondary" onClick={() => setPreviewOpen(true)}><Eye size={16} /> Preview</button>
             {!admin && <button type="button" className="button button-primary" disabled={busy} onClick={() => void save("SUBMIT")}><Send size={16} /> Submit for approval</button>}
           </div>
         </section>
         <section className="panel voucher-preview-card">
-          <h2>Preview</h2>
+          <header className="voucher-preview-heading">
+            <Eye size={17} aria-hidden="true" />
+            <h2>Preview</h2>
+          </header>
           <div className="voucher-preview-scroll"><PaperPreview voucher={previewData} signature={signature} highlightField={highlightedField} /></div>
         </section>
       </div>

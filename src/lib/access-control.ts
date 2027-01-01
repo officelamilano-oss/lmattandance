@@ -151,7 +151,6 @@ export const legacyOutletDefaultPermissions: Permission[] = [
   "attendance.read",
   "attendance.write",
   "attendance.submit",
-  "voucher.read",
   "voucher.create",
   "voucher.submit",
 ];

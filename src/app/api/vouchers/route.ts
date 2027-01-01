@@ -31,7 +31,7 @@ const listQuerySchema = z.object({
 
 const createSchema = z.object({
   outletId: objectIdSchema.optional(),
-  action: z.enum(["SAVE_DRAFT", "SUBMIT"]).default("SAVE_DRAFT"),
+  action: z.enum(["SAVE_DRAFT", "SUBMIT", "APPROVE"]).default("SAVE_DRAFT"),
   voucher: voucherInputSchema,
 });
 
@@ -160,6 +160,12 @@ export async function POST(request: Request) {
         !canTransitionVoucher(actor.role, "DRAFT", "SUBMIT"))
     )
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+    if (
+      body.action === "APPROVE" &&
+      (actor.role !== "MAIN_ADMIN" ||
+        !actor.permissions.includes("voucher.approve"))
+    )
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     const outletId = getVoucherOutletId(actor, body.outletId);
     const db = await getDb();
     const outlet = await db
@@ -169,7 +175,11 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Outlet is unavailable." }, { status: 400 });
 
     const status: VoucherStatus =
-      body.action === "SUBMIT" ? "SUBMITTED" : "DRAFT";
+      body.action === "SUBMIT"
+        ? "SUBMITTED"
+        : body.action === "APPROVE"
+          ? "APPROVED"
+          : "DRAFT";
     const vouchers = db.collection<VoucherDocument>("vouchers");
     let document: VoucherDocument | null = null;
     for (let attempt = 0; attempt < 5 && !document; attempt += 1) {
@@ -192,6 +202,9 @@ export async function POST(request: Request) {
         ...(status === "SUBMITTED"
           ? { submittedAt: now, submittedById: actor.id }
           : {}),
+        ...(status === "APPROVED"
+          ? { approvedAt: now, approvedById: actor.id }
+          : {}),
       };
       try {
         await vouchers.insertOne(candidate);
@@ -204,7 +217,12 @@ export async function POST(request: Request) {
     await writeAudit({
       actorId: actor.id,
       actorEmail: actor.email,
-      action: status === "SUBMITTED" ? "VOUCHER_SUBMITTED" : "VOUCHER_CREATED",
+      action:
+        status === "SUBMITTED"
+          ? "VOUCHER_SUBMITTED"
+          : status === "APPROVED"
+            ? "VOUCHER_APPROVED"
+            : "VOUCHER_CREATED",
       entityType: "voucher",
       entityId: document._id.toHexString(),
       entityLabel: `${outlet.code} ${document.voucherNo}`,

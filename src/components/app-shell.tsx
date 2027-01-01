@@ -375,7 +375,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
     setDismissedNotifications(next);
   }
   const items = navigation.filter((item) => {
-    if (user.role === "MAIN_ADMIN") return true;
+    if (user.role === "MAIN_ADMIN") return item.href !== "/vouchers";
     if (item.mainAdminOnly) return false;
     if (
       item.hiddenByPermission === "notes.hide" &&
@@ -410,7 +410,17 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
         <div className="sidebar-label">WORKSPACE</div>
         <nav className="nav-list" aria-label="Main navigation">
           {items.map(({ href, label, sidebarLabel, icon: Icon }) => {
-            const active = href === "/" ? pathname === href : pathname.startsWith(href);
+            const hasMoreSpecificMatch = navigation.some(
+              (item) =>
+                item.href !== href &&
+                item.href.startsWith(`${href}/`) &&
+                pathname.startsWith(item.href),
+            );
+            const active =
+              href === "/"
+                ? pathname === href
+                : pathname === href ||
+                  (pathname.startsWith(`${href}/`) && !hasMoreSpecificMatch);
             const navLabel = sidebarLabel ?? label;
             return (
               <Link
