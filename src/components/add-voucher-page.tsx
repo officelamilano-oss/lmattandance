@@ -7,6 +7,7 @@ import {
   useState,
   useSyncExternalStore,
   type ChangeEvent,
+  type DragEvent,
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
@@ -74,7 +75,7 @@ const hand7 = Covered_By_Your_Grace({
   variable: "--vc-font-7",
   display: "swap",
 });
-const FONT_VARS = [
+export const VOUCHER_FONT_VARS = [
   hand1.variable,
   hand2.variable,
   hand3.variable,
@@ -83,14 +84,15 @@ const FONT_VARS = [
   hand6.variable,
   hand7.variable,
 ].join(" ");
+const FONT_VARS = VOUCHER_FONT_VARS;
 
 /* ---------- Types ---------- */
-type VoucherRow = {
+export type VoucherRow = {
   text: string;
   amount: string;
 };
 
-type VoucherData = {
+export type VoucherData = {
   receivedFrom: string;
   voucherNumber: string;
   date: string;
@@ -104,7 +106,7 @@ type VoucherData = {
   showSignature: boolean;
 };
 
-type TextStyle =
+export type TextStyle =
   | "normal"
   | "hand1"
   | "hand2"
@@ -167,7 +169,7 @@ function writeSignature(value: string | null): boolean {
  * 2. jahan pen ki ink hai wahi rakhta hai, baaki transparent
  * 3. ink ko saaf dark colour deta hai, aur khaali kinare crop kar deta hai
  */
-async function makeTransparentSignature(file: File): Promise<string> {
+export async function makeTransparentSignature(file: File): Promise<string> {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -294,19 +296,16 @@ async function makeTransparentSignature(file: File): Promise<string> {
         }
       }
     }
-
     if (maxX < 0) throw new Error("empty");
-
     ctx.putImageData(src, 0, 0);
-
     const pad = Math.round(Math.max(w, h) * 0.02);
     const x0 = Math.max(0, minX - pad);
     const y0 = Math.max(0, minY - pad);
     const cw = Math.min(w, maxX + pad) - x0;
     const ch = Math.min(h, maxY + pad) - y0;
-
     const outScale = Math.min(1, 700 / cw);
     const out = document.createElement("canvas");
+
     out.width = Math.max(1, Math.round(cw * outScale));
     out.height = Math.max(1, Math.round(ch * outScale));
     const octx = out.getContext("2d");
@@ -371,14 +370,16 @@ function amountSummary(data: VoucherData): string {
 /* ------------------------------------------------------------------ */
 /* One voucher (same component for preview and print)                  */
 /* ------------------------------------------------------------------ */
-function VoucherPaper({
+export function VoucherPaper({
   data,
   textStyle,
   signature,
+  highlightField,
 }: {
   data: VoucherData;
   textStyle: TextStyle;
   signature: string;
+  highlightField?: string | null;
 }) {
   const hasAmount = hasAnyAmount(data);
   const total = splitPaise(totalPaiseOf(data));
@@ -388,9 +389,9 @@ function VoucherPaper({
       : ""
     : data.words;
 
-  const visibleRows = data.rows.filter(
-    (row) => row.text.trim() !== "" || row.amount.trim() !== "",
-  );
+  const visibleRows = data.rows
+    .map((row, index) => ({ row, index }))
+    .filter(({ row }) => row.text.trim() !== "" || row.amount.trim() !== "");
   const bodyRows = visibleRows.length
     ? `repeat(${visibleRows.length}, auto) 1fr`
     : "1fr";
@@ -403,7 +404,10 @@ function VoucherPaper({
       {/* Row 1: title in the center, No. on the right */}
       <div className="vc-top">
         <div className="vc-title">{VOUCHER_TITLE}</div>
-        <div className="vc-no">
+        <div
+          className="vc-no"
+          data-vc-highlight={highlightField === "voucherNumber" ? "true" : undefined}
+        >
           <span className="vc-lbl">No. :</span>
           <div className="vc-fill vc-val">{data.voucherNumber || "\u00a0"}</div>
         </div>
@@ -411,17 +415,26 @@ function VoucherPaper({
 
       {/* Row 2: Received From on the left, DATE under No. */}
       <div className="vc-row2">
-        <div className="vc-rf">
+        <div
+          className="vc-rf"
+          data-vc-highlight={highlightField === "receivedFrom" ? "true" : undefined}
+        >
           <span className="vc-lbl">Received From:</span>
           <span className="vc-val">{data.receivedFrom}</span>
         </div>
-        <div className="vc-date">
+        <div
+          className="vc-date"
+          data-vc-highlight={highlightField === "date" ? "true" : undefined}
+        >
           <span className="vc-lbl">DATE :</span>
           <div className="vc-fill vc-val">{displayDate(data.date)}</div>
         </div>
       </div>
 
-      <div className="vc-line-row vc-words-row">
+      <div
+        className="vc-line-row vc-words-row"
+        data-vc-highlight={highlightField === "words" ? "true" : undefined}
+      >
         <span className="vc-lbl vc-lbl-2">
           Sum of Rupees
           <small>(In Words)</small>
@@ -429,17 +442,32 @@ function VoucherPaper({
         <div className="vc-fill vc-val">{words || "\u00a0"}</div>
       </div>
 
-      <div className="vc-line-row">
+      <div
+        className="vc-line-row"
+        data-vc-highlight={highlightField === "onAccount" ? "true" : undefined}
+      >
         <span className="vc-lbl">On Account of</span>
         <div className="vc-fill vc-val">{data.onAccount || "\u00a0"}</div>
       </div>
 
-      <div className="vc-line-row">
+      <div
+        className="vc-line-row"
+        data-vc-highlight={highlightField === "name" ? "true" : undefined}
+      >
         <span className="vc-lbl">NAME</span>
         <div className="vc-fill vc-val">{data.name || "\u00a0"}</div>
       </div>
 
-      <div className="vc-box">
+      <div
+        className="vc-box"
+        data-vc-highlight-column={
+          highlightField === "details"
+            ? "details"
+            : highlightField === "amount"
+              ? "amount"
+              : undefined
+        }
+      >
         <div className="vc-box-head">
           <div className="vc-c-details">DETAILS</div>
           <div className="vc-c-rs">Rs.</div>
@@ -447,7 +475,7 @@ function VoucherPaper({
         </div>
 
         <div className="vc-box-body" style={{ gridTemplateRows: bodyRows }}>
-          {visibleRows.map((row, index) => {
+          {visibleRows.map(({ row, index }) => {
             const filled = row.amount.trim() !== "";
             const parts = splitPaise(parseAmountToPaise(row.amount));
             return (
@@ -455,8 +483,16 @@ function VoucherPaper({
                 <div className="vc-c-details vc-drow">
                   <span className="vc-val">{row.text}</span>
                 </div>
-                <div className="vc-c-rs vc-amt vc-val">{filled ? parts.rs : ""}</div>
-                <div className="vc-c-ps vc-amt vc-val">{filled ? parts.ps : ""}</div>
+                <div
+                  className="vc-c-rs vc-amt vc-val"
+                >
+                  {filled ? parts.rs : ""}
+                </div>
+                <div
+                  className="vc-c-ps vc-amt vc-val"
+                >
+                  {filled ? parts.ps : ""}
+                </div>
               </Fragment>
             );
           })}
@@ -474,11 +510,17 @@ function VoucherPaper({
       </div>
 
       <div className="vc-foot">
-        <div className="vc-foot-left">
+        <div
+          className="vc-foot-left"
+          data-vc-highlight={highlightField === "receivedBy" ? "true" : undefined}
+        >
           <span className="vc-lbl">Received by :</span>
           <span className="vc-val">{data.receivedBy}</span>
         </div>
-        <div className="vc-foot-right">
+        <div
+          className="vc-foot-right"
+          data-vc-highlight={highlightField === "approvedBy" ? "true" : undefined}
+        >
           <span className="vc-lbl">Approved by :</span>
           <span className="vc-val">{data.approvedBy}</span>
           {signature && data.showSignature ? (
@@ -569,6 +611,7 @@ export function AddVoucherPage({
   const [previewScale, setPreviewScale] = useState(1);
   const [signBusy, setSignBusy] = useState(false);
   const [signError, setSignError] = useState("");
+  const [signDragActive, setSignDragActive] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -649,6 +692,10 @@ export function AddVoucherPage({
     event.target.value = "";
     if (!file) return;
 
+    await processSignatureFile(file);
+  }
+
+  async function processSignatureFile(file: File) {
     if (!file.type.startsWith("image/")) {
       setSignError("Sirf image file (PNG ya JPG) upload karo.");
       return;
@@ -670,6 +717,13 @@ export function AddVoucherPage({
     } finally {
       setSignBusy(false);
     }
+  }
+
+  function handleSignatureDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setSignDragActive(false);
+    const file = event.dataTransfer.files[0];
+    if (file && !signBusy) void processSignatureFile(file);
   }
 
   function removeSignature() {
@@ -848,43 +902,70 @@ export function AddVoucherPage({
               </label>
             </div>
 
-            {signature ? (
-              <div className="vc-sign-saved">
-                <div className="vc-sign-thumb">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={signature} alt="Saved signature" />
+            <div
+              className={`vc-sign-drop-zone${signDragActive ? " is-dragging" : ""}`}
+              onDragEnter={(event) => {
+                event.preventDefault();
+                setSignDragActive(true);
+              }}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setSignDragActive(true);
+              }}
+              onDragLeave={(event) => {
+                const nextTarget = event.relatedTarget;
+                if (
+                  !(nextTarget instanceof Node) ||
+                  !event.currentTarget.contains(nextTarget)
+                ) {
+                  setSignDragActive(false);
+                }
+              }}
+              onDrop={handleSignatureDrop}
+            >
+              {signature ? (
+                <div className="vc-sign-saved">
+                  <div className="vc-sign-thumb">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={signature} alt="Saved signature" />
+                  </div>
+                  <div className="vc-sign-btns">
+                    <button
+                      type="button"
+                      className="vc-btn vc-btn-ghost"
+                      disabled={signBusy}
+                      onClick={() => fileRef.current?.click()}
+                    >
+                      <Upload size={15} />
+                      Change
+                    </button>
+                    <button
+                      type="button"
+                      className="vc-btn vc-btn-ghost"
+                      onClick={removeSignature}
+                    >
+                      <Trash2 size={15} />
+                      Clear
+                    </button>
+                  </div>
                 </div>
-                <div className="vc-sign-btns">
-                  <button
-                    type="button"
-                    className="vc-btn vc-btn-ghost"
-                    disabled={signBusy}
-                    onClick={() => fileRef.current?.click()}
-                  >
-                    <Upload size={15} />
-                    Change
-                  </button>
-                  <button
-                    type="button"
-                    className="vc-btn vc-btn-ghost"
-                    onClick={removeSignature}
-                  >
-                    <Trash2 size={15} />
-                    Clear
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                className="vc-btn vc-btn-ghost vc-wide-btn"
-                disabled={signBusy}
-                onClick={() => fileRef.current?.click()}
-              >
-                <Upload size={16} />
-                {signBusy ? "Processing..." : "Upload signature"}
-              </button>
-            )}
+              ) : (
+                <button
+                  type="button"
+                  className="vc-btn vc-btn-ghost vc-wide-btn"
+                  disabled={signBusy}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <Upload size={16} />
+                  {signBusy ? "Processing..." : "Upload signature"}
+                </button>
+              )}
+              <p className="vc-sign-drop-hint">
+                {signature
+                  ? "Naya signature yahan drop karo ya Change par click karo."
+                  : "Ya signature image yahan drag and drop karo."}
+              </p>
+            </div>
 
             <input
               ref={fileRef}
@@ -894,7 +975,6 @@ export function AddVoucherPage({
               onChange={handleSignatureFile}
             />
             {signError && <p className="vc-warn">{signError}</p>}
-           
           </div>
 
           {/* ---------- Text style ---------- */}

@@ -289,6 +289,14 @@ test(
         );
         assert.equal(Number(exportRow["Not Marked"]), payroll.notMarkedDays);
         assert.equal(Number(xlsxRow["Not Marked"]), payroll.notMarkedDays);
+        assert.equal(
+          exportRow["Not Marked Dates"],
+          expected.notMarkedDates,
+        );
+        assert.equal(
+          xlsxRow["Not Marked Dates"],
+          expected.notMarkedDates,
+        );
         assert.equal(reportRow.grossEarnings, payroll.grossEarnings);
         assert.equal(reportRow.notMarkedDays, payroll.notMarkedDays);
         assert.equal(
@@ -316,6 +324,7 @@ test(
           attendanceDeduction: 0,
           notMarkedDays: 0,
           notMarkedDeduction: 0,
+          notMarkedDates: "",
           net: 11400,
         },
       );
@@ -334,6 +343,7 @@ test(
           attendanceDeduction: 0,
           notMarkedDays: 2,
           notMarkedDeduction: 1200,
+          notMarkedDates: "20/11/2026, 21/11/2026",
           net: 11400,
         },
       );

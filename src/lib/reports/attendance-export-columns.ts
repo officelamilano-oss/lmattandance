@@ -1,5 +1,4 @@
 export const ATTENDANCE_EXPORT_DEFAULT_HIDDEN_COLUMNS = [
-  "Not Marked",
   "Allowed Week Off",
   "Total Equivalent Days",
   "Chargeable Days",
@@ -10,7 +9,6 @@ export const ATTENDANCE_EXPORT_DEFAULT_HIDDEN_COLUMNS = [
   "Absent Dates",
   "Half Day Dates",
   "Week Off Dates",
-  "Missing Dates",
   "Unsubmitted Dates",
   "Attendance Salary Before Deductions INR",
   "Total Advances INR",
@@ -38,7 +36,7 @@ const BASE_ATTENDANCE_COLUMNS = [
   "Absent Dates",
   "Half Day Dates",
   "Week Off Dates",
-  "Missing Dates",
+  "Not Marked Dates",
   "Unsubmitted Dates",
 ];
 

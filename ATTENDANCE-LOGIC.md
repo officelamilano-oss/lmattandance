@@ -34,16 +34,17 @@ Har employee ke liye yeh statuses hain:
 | `HD` | Half day |
 | `null` | Mark nahi kiya gaya |
 
-- Status button par click karne se selection UI state mein update hota hai; is waqt database mein save nahi hota.
-- Wahi selected status dobara click karne se selection clear ho jata hai. Draft save par pehle se saved unsubmitted entry bhi clear ho jaati hai.
-- Status buttons har unsubmitted employee ke liye available rehte hain; save/submit ke liye `attendance.write` permission zaroori hai.
+- `OUTLET_USER` ke liye status button par click karte hi us employee ka status `SUBMIT` action se save aur lock hota hai; is role ke liye draft-save aur submit buttons nahi hote.
+- Baaki roles ke liye status button par click karne se selection UI state mein update hota hai; is waqt database mein save nahi hota.
+- Baaki roles mein wahi selected status dobara click karne se selection clear ho jata hai. Draft save par pehle se saved unsubmitted entry bhi clear ho jaati hai.
+- Status buttons har unsubmitted employee ke liye available rehte hain. `OUTLET_USER` ke direct submit ke liye `attendance.write` aur `attendance.submit` dono permissions chahiye.
 - Sirf apni submitted attendance wale employee ki row non-`MAIN_ADMIN` users ke liye locked hoti hai. `MAIN_ADMIN` submitted rows ko bhi edit kar sakta hai.
 - Correction limit save/submit ke waqt server par validate hoti hai; woh unsubmitted row ke status buttons ko disable nahi karti.
 - Marked count aur status counts current page data se calculate hote hain. Unmarked entries status counts mein nahi aati.
 
 ## Phase 4: Draft save karna
 
-1. “Save draft” button tab active hota hai jab kam se kam ek unlocked employee marked ho.
+1. Draft save sirf `OUTLET_USER` ke alawa roles ke liye hai. “Save draft” button tab active hota hai jab kam se kam ek unlocked employee marked ho.
 2. UI `PUT /api/attendance` par `action: "SAVE"` bhejta hai. Payload mein outlet, date, employee/status entries, har affected employee ka loaded `updatedAt` version, aur pehle se saved unsubmitted status clear karne ke liye `clearEmployeeIds` hote hain.
 3. Server schema check karta hai: date, outlet/employee IDs, maximum 500 entries/clear IDs/versions, aur allowed status values.
 4. Server har employee ka version independently compare karta hai. Sirf us employee ke liye failure return hoti hai jiska version stale/missing ho, employee unavailable ho, ya lock/correction condition apply ho; baaki valid employees save ho sakte hain.
@@ -56,11 +57,12 @@ Har employee ke liye yeh statuses hain:
 2. Kam se kam ek unlocked employee marked hona chahiye; sirf blank entries submit nahi ki ja sakti.
 3. `MAIN_ADMIN` ko submit se pehle confirmation dialog dikhaya jata hai. Us confirmation ki preference browser ke `localStorage` mein user email ke saath save hoti hai.
 4. Submit request sirf marked, abhi tak unsubmitted entries ko `submitted: true` karti hai; unmarked employees ko default status nahi diya jata.
-5. Submitted employee entries non-admin users ke liye lock ho jaati hain. Unmarked aur draft employees unlocked rehte hain; isliye ek hi din mein alag submissions karke baaki employees baad mein mark/submit kiye ja sakte hain.
-6. All-outlets view mein save/submit har outlet ke liye alag request bhejta hai. Jis outlet mein marked employees hain woh submit hota hai; sirf unmarked existing entries wale outlet ke liye save request ho sakti hai. Ek employee fail ho to uska naam/reason dikhaya jata hai aur doosre valid employees/outlets ke successful results preserve hote hain.
-7. Submit par `ATTENDANCE_SUBMITTED` audit event likha jata hai. Day ka submit time/user bhi record hota hai.
-8. Submitted row ko outlet user edit, re-submit, ya delete karne ki API request bheje to server `403` deta hai. `MAIN_ADMIN` submitted status badalne ya clear karne ke liye correction reason deta hai; correction history aur audit log maintain hote hain.
-9. Concurrent update ya locked data ke case mein server conflict (`409`) deta hai; UI error display karta hai.
+5. `OUTLET_USER` status button select karte hi sirf us employee ke liye submit request bhejta hai; request safal hone par entry turant lock ho jaati hai. `OUTLET_USER` ke liye draft ya manual submit controls nahi dikhte.
+6. Submitted employee entries non-admin users ke liye lock ho jaati hain. Unmarked aur draft employees unlocked rehte hain; isliye ek hi din mein alag submissions karke baaki employees baad mein mark/submit kiye ja sakte hain.
+7. All-outlets view mein save/submit har outlet ke liye alag request bhejta hai. Jis outlet mein marked employees hain woh submit hota hai; sirf unmarked existing entries wale outlet ke liye save request ho sakti hai. Ek employee fail ho to uska naam/reason dikhaya jata hai aur doosre valid employees/outlets ke successful results preserve hote hain.
+8. Submit par `ATTENDANCE_SUBMITTED` audit event likha jata hai. Day ka submit time/user bhi record hota hai.
+9. Submitted row ko outlet user edit, re-submit, ya delete karne ki API request bheje to server `403` deta hai. `MAIN_ADMIN` submitted status badalne ya clear karne ke liye correction reason deta hai; correction history aur audit log maintain hote hain.
+10. Concurrent update ya locked data ke case mein server conflict (`409`) deta hai; UI error display karta hai.
 
 ## Phase 6: Submitted attendance unlock aur correction
 

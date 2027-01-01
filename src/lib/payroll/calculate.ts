@@ -59,6 +59,7 @@ export interface PayrollCalculation {
   allowanceRemaining: number;
   totalEquivalentDays: number;
   chargeableDays: number;
+  deductDays: number;
   attendanceDeduction: number;
   notMarkedDays: number;
   notMarkedDeduction: number;
@@ -67,6 +68,21 @@ export interface PayrollCalculation {
 }
 
 const money = (amount: Decimal) => amount.toDecimalPlaces(2, Decimal.ROUND_HALF_UP).toNumber();
+
+export function calculateAttendancePayroll(
+  input: Omit<PayrollInputs, "notMarkedDays"> & {
+    eligibleAttendanceDays?: number;
+  },
+): PayrollCalculation {
+  const {
+    eligibleAttendanceDays = input.daysInMonth,
+    ...payrollInput
+  } = input;
+  const filledDays =
+    input.presentDays + input.absentDays + input.halfDays + input.weekOffs;
+  const notMarkedDays = Math.max(0, eligibleAttendanceDays - filledDays);
+  return calculatePayroll({ ...payrollInput, notMarkedDays });
+}
 
 export function getLatestAttendanceEntries(
   entries: AttendanceEntry[],
@@ -270,9 +286,15 @@ export function calculatePayroll(input: PayrollInputs): PayrollCalculation {
   const allowanceConsumed = Math.min(allowedWeekOff, totalEquivalentDays);
   const allowanceRemaining = Math.max(0, allowedWeekOff - allowanceConsumed);
   const chargeableDays = Math.max(0, totalEquivalentDays - allowedWeekOff);
-  const attendanceDeduction = dailyRate.mul(chargeableDays);
   const notMarkedDays = Math.max(0, input.notMarkedDays);
-  const notMarkedDeduction = dailyRate.mul(notMarkedDays);
+  const deductDays = Math.min(30, chargeableDays + notMarkedDays);
+  const attendanceDeductionDays = Math.min(chargeableDays, deductDays);
+  const notMarkedDeductionDays = Math.max(
+    0,
+    deductDays - attendanceDeductionDays,
+  );
+  const attendanceDeduction = dailyRate.mul(attendanceDeductionDays);
+  const notMarkedDeduction = dailyRate.mul(notMarkedDeductionDays);
   const overtime = new Decimal(input.overtime);
   const allowances = new Decimal(input.allowances);
   const advances = new Decimal(input.advances);
@@ -309,6 +331,7 @@ export function calculatePayroll(input: PayrollInputs): PayrollCalculation {
     allowanceRemaining: money(new Decimal(allowanceRemaining)),
     totalEquivalentDays: money(new Decimal(totalEquivalentDays)),
     chargeableDays: money(new Decimal(chargeableDays)),
+    deductDays: money(new Decimal(deductDays)),
     attendanceDeduction: money(attendanceDeduction),
     notMarkedDays: money(new Decimal(notMarkedDays)),
     notMarkedDeduction: money(notMarkedDeduction),

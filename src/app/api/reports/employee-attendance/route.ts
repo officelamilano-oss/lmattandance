@@ -5,10 +5,9 @@
   import { apiError } from "@/lib/http";
   import {
     calculateLoanInstallment,
-    calculatePayroll,
+    calculateAttendancePayroll,
     getLatestAttendanceEntry,
   } from "@/lib/payroll/calculate";
-  import { getNotMarkedDays } from "@/lib/payroll/not-marked-days";
   import { dateAfter, getMonthDates } from "@/lib/payroll/dates";
   import {
     getUniformReportItems,
@@ -314,13 +313,13 @@
             ? employee.deactivatedAt
             : query.to;
           const dates: StatusDates = { P: [], A: [], HD: [], WO: [] };
-          const submittedCounts = { P: 0, A: 0, HD: 0, WO: 0 };
           const missingDates: string[] = [];
           const unsubmittedDates: string[] = [];
+          type StatusCounts = Record<AttendanceStatus, number>;
           const monthCounts = new Map<
             string,
             {
-              counts: typeof submittedCounts;
+              counts: StatusCounts;
               eligibleDays: number;
               complete: boolean;
             }
@@ -346,13 +345,12 @@
                 continue;
               }
               dates[entry.status].push(date);
+              monthData.counts[entry.status] += 1;
               if (day.status !== "SUBMITTED") {
                 unsubmittedDates.push(date);
                 monthData.complete = false;
                 continue;
               }
-              submittedCounts[entry.status] += 1;
-              monthData.counts[entry.status] += 1;
             }
           }
 
@@ -501,19 +499,13 @@
                   ),
                 );
               const loanDeduction = calculateLoanInstallment(monthLoans, month);
-              const notMarkedDays = await getNotMarkedDays(
-                employee,
-                month,
-                query.to < monthEnd ? query.to : monthEnd,
-                query.from > monthStart ? query.from : monthStart,
-              );
               const monthUniformDeduction = (
                 uniformDeductionsByEmployee.get(employee._id.toHexString()) ??
                 []
               )
                 .filter((entry) => entry.deductionMonth === month)
                 .reduce((sum, entry) => sum + entry.amount, 0);
-              const calculation = calculatePayroll({
+              const calculation = calculateAttendancePayroll({
                 monthlyBaseSalary: employee.monthlyBaseSalary,
                 salaryMethod: "FIXED_30_DAYS",
                 daysInMonth,
@@ -526,7 +518,7 @@
                   outletById.get(employee.outletId.toHexString())
                     ?.weekly_off_count ?? 3,
                 paidAbsences: settingsRules.paidAbsences,
-                notMarkedDays,
+                eligibleAttendanceDays: monthData.eligibleDays,
                 uniformDeductions: monthUniformDeduction,
                 settleMonthlySalary:
                   completeMonthSelected && monthData.complete,

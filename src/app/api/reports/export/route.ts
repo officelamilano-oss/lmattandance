@@ -6,11 +6,10 @@ import { getDb } from "@/lib/mongodb";
 import { apiError } from "@/lib/http";
 import {
   calculateLoanInstallment,
-  calculatePayroll,
+  calculateAttendancePayroll,
   getLatestAttendanceEntries,
   getLatestAttendanceEntry,
 } from "@/lib/payroll/calculate";
-import { getNotMarkedDays } from "@/lib/payroll/not-marked-days";
 import { expectedCompletionMonth } from "@/lib/payroll/loans";
 import {
   getUniformReportItems,
@@ -826,12 +825,12 @@ async function getRows(
             continue;
           }
           statusDates[entry.status].push(date);
+          monthData.counts[entry.status] += 1;
           if (day.status !== "SUBMITTED") {
             unsubmittedDates.push(date);
             monthData.complete = false;
             continue;
           }
-          monthData.counts[entry.status] += 1;
         }
       }
       const counts = {
@@ -851,7 +850,7 @@ async function getRows(
         "Week Offs": counts.WO,
         "Attendance Filled Days":
           counts.P + counts.A + counts.HD + counts.WO,
-        "Not Marked": 0,
+        "Not Marked": missingDates.length,
         "Allowed Week Off": 0,
         "Total Equivalent Days": 0,
         "Chargeable Days": 0,
@@ -862,7 +861,7 @@ async function getRows(
         "Absent Dates": statusDates.A.join(", "),
         "Half Day Dates": statusDates.HD.join(", "),
         "Week Off Dates": statusDates.WO.join(", "),
-        "Missing Dates": missingDates.join(", "),
+        "Not Marked Dates": formatExportDates(missingDates.join(", ")),
         "Unsubmitted Dates": unsubmittedDates.join(", "),
       };
       if (canReadSalary) {
@@ -881,7 +880,6 @@ async function getRows(
         let loanDeduction = 0;
         let otherDeductions = 0;
         let netPayable = 0;
-        let notMarkedDaysTotal = 0;
         let allowedWeekOffTotal = 0;
         let totalEquivalentDaysTotal = 0;
         let chargeableDaysTotal = 0;
@@ -911,7 +909,6 @@ async function getRows(
               saved.calculation.otherDeductions ?? 0,
             );
             netPayable += Number(saved.calculation.netPayable ?? 0);
-            notMarkedDaysTotal += Number(saved.calculation.notMarkedDays ?? 0);
             allowedWeekOffTotal += Number(
               saved.calculation.allowedWeekOff ??
                 outlet.weekly_off_count ??
@@ -962,20 +959,12 @@ async function getRows(
               : 0;
           const loanDeductionForMonth =
             ledgerLoanDeduction + currentMonthLoanSchedule;
-          const notMarkedDays = await getNotMarkedDays(
-            employee,
-            month,
-            to < `${month}-${String(daysInMonth).padStart(2, "0")}`
-              ? to
-              : `${month}-${String(daysInMonth).padStart(2, "0")}`,
-            from > `${month}-01` ? from : `${month}-01`,
-          );
           const monthUniformDeduction = (
             uniformDeductionsByEmployee.get(employee._id.toHexString()) ?? []
           )
             .filter((entry) => entry.deductionMonth === month)
             .reduce((sum, entry) => sum + entry.amount, 0);
-          const calculation = calculatePayroll({
+          const calculation = calculateAttendancePayroll({
             monthlyBaseSalary: employee.monthlyBaseSalary,
             salaryMethod: "FIXED_30_DAYS",
             daysInMonth,
@@ -986,7 +975,7 @@ async function getRows(
             weekOffs: monthDayCounts.counts.WO,
             allowedWeekOff: outlet.weekly_off_count ?? 3,
             paidAbsences: salaryRules.paidAbsences,
-            notMarkedDays,
+            eligibleAttendanceDays: monthDayCounts.eligibleDays,
             settleMonthlySalary:
               fullMonthSelected && monthDayCounts.complete,
             salaryEntitlementDays:
@@ -1018,7 +1007,6 @@ async function getRows(
           employerPf += calculation.employerPf;
           loanDeduction += calculation.loanDeduction;
           otherDeductions += calculation.otherDeductions;
-          notMarkedDaysTotal += calculation.notMarkedDays;
           allowedWeekOffTotal += calculation.allowedWeekOff;
           totalEquivalentDaysTotal += calculation.totalEquivalentDays;
           chargeableDaysTotal += calculation.chargeableDays;
@@ -1027,7 +1015,6 @@ async function getRows(
           allowanceConsumedTotal += calculation.allowanceConsumed;
           netPayable += calculation.netPayable;
         }
-        result["Not Marked"] = notMarkedDaysTotal;
         result["Allowed Week Off"] = allowedWeekOffTotal;
         result["Total Equivalent Days"] = totalEquivalentDaysTotal;
         result["Chargeable Days"] = chargeableDaysTotal;

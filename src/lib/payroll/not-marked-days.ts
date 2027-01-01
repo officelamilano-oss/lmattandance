@@ -10,7 +10,11 @@ import {
   countNotMarkedDays,
   getLatestAttendanceEntry,
 } from "@/lib/payroll/calculate";
-import { dateAfter, getMonthDates } from "@/lib/payroll/dates";
+import {
+  dateAfter,
+  getDateInTimezone,
+  getMonthDates,
+} from "@/lib/payroll/dates";
 
 export async function getNotMarkedDays(
   employee: EmployeeDocument,
@@ -24,9 +28,7 @@ export async function getNotMarkedDays(
     .findOne({ _id: "payroll" });
   const timezone =
     settings?.timezone || process.env.BUSINESS_TIMEZONE || "Asia/Kolkata";
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(
-    new Date(),
-  );
+  const today = getDateInTimezone(new Date(), timezone);
   const latestDate = [
     cutoffDate,
     `${month}-${String(getMonthDates(month).daysInMonth).padStart(2, "0")}`,

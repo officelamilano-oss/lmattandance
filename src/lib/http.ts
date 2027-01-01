@@ -25,6 +25,18 @@ export function apiError(error: unknown) {
       { error: "You do not have access to this outlet." },
       { status: 403 },
     );
+  if (error instanceof Error && error.message === "VOUCHER_FORBIDDEN")
+    return NextResponse.json({ error: "Forbidden." }, { status: 403 });
+  if (error instanceof Error && error.message === "VOUCHER_OUTLET_REQUIRED")
+    return NextResponse.json(
+      { error: "An outlet is required for this voucher." },
+      { status: 400 },
+    );
+  if (error instanceof Error && error.message === "VOUCHER_SINGLE_OUTLET_REQUIRED")
+    return NextResponse.json(
+      { error: "This account must be assigned to exactly one outlet." },
+      { status: 403 },
+    );
   if (error instanceof Error && error.message === "CSRF_REJECTED")
     return NextResponse.json(
       { error: "Cross-site request rejected." },

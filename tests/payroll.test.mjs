@@ -8,6 +8,7 @@ import {
   isAttendanceOutletSubmitted,
 } from "../src/lib/attendance.ts";
 import {
+  calculateAttendancePayroll,
   calculateLoanInstallment,
   calculatePayroll,
   countNotMarkedDays,
@@ -128,6 +129,84 @@ test("uses each outlet's configured weekly-off allowance for attendance deductio
   assert.equal(fiveWeeklyOffAllowance.allowanceConsumed, 5);
   assert.equal(fiveWeeklyOffAllowance.chargeableDays, 1);
   assert.equal(fiveWeeklyOffAllowance.attendanceDeduction, 1000);
+});
+
+test("monthly attendance payroll applies the exact 31-day and filled-day rules", () => {
+  const firstExample = calculateAttendancePayroll({
+    ...base,
+    monthlyBaseSalary: 20000,
+    daysInMonth: 31,
+    workingDaysDivisor: 30,
+    presentDays: 26,
+    absentDays: 1,
+    halfDays: 2,
+    weekOffs: 1,
+    allowedWeekOff: 3,
+    advances: 5000,
+    eligibleAttendanceDays: 31,
+    settleMonthlySalary: true,
+    salaryEntitlementDays: 30,
+  });
+  assert.equal(firstExample.dailyRate, 666.67);
+  assert.equal(firstExample.notMarkedDays, 1);
+  assert.equal(firstExample.chargeableDays, 0);
+  assert.equal(firstExample.deductDays, 1);
+  assert.equal(firstExample.netPayable, 14333.33);
+
+  const firstExampleFilled = calculateAttendancePayroll({
+    ...base,
+    monthlyBaseSalary: 20000,
+    daysInMonth: 31,
+    workingDaysDivisor: 30,
+    presentDays: 27,
+    absentDays: 1,
+    halfDays: 2,
+    weekOffs: 1,
+    allowedWeekOff: 3,
+    advances: 5000,
+    eligibleAttendanceDays: 31,
+    settleMonthlySalary: true,
+    salaryEntitlementDays: 30,
+  });
+  assert.equal(firstExampleFilled.notMarkedDays, 0);
+  assert.equal(firstExampleFilled.netPayable, 15000);
+
+  const secondExample = calculateAttendancePayroll({
+    ...base,
+    monthlyBaseSalary: 22500,
+    daysInMonth: 31,
+    workingDaysDivisor: 30,
+    presentDays: 29,
+    halfDays: 1,
+    weekOffs: 1,
+    allowedWeekOff: 3,
+    advances: 2000,
+    eligibleAttendanceDays: 31,
+    settleMonthlySalary: true,
+    salaryEntitlementDays: 30,
+  });
+  assert.equal(secondExample.dailyRate, 750);
+  assert.equal(secondExample.notMarkedDays, 0);
+  assert.equal(secondExample.chargeableDays, 0);
+  assert.equal(secondExample.deductDays, 0);
+  assert.equal(secondExample.netPayable, 20500);
+
+  const noAttendance = calculateAttendancePayroll({
+    ...base,
+    monthlyBaseSalary: 20000,
+    daysInMonth: 31,
+    workingDaysDivisor: 30,
+    presentDays: 0,
+    absentDays: 0,
+    halfDays: 0,
+    weekOffs: 0,
+    advances: 0,
+    eligibleAttendanceDays: 31,
+    settleMonthlySalary: true,
+    salaryEntitlementDays: 30,
+  });
+  assert.equal(noAttendance.deductDays, 30);
+  assert.equal(noAttendance.netPayable, 0);
 });
 
 test("not-marked counting excludes future, pre-joining, post-leaving, holiday, and marked dates", () => {

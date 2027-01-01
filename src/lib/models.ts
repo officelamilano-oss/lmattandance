@@ -7,7 +7,10 @@ export type Permission =
   | "attendance.unlock" | "advances.read" | "advances.write" | "salary.read" | "salary.generate"
   | "advances.approve" | "salary.adjust" | "salary.approve" | "salary.pay" | "settings.manage" | "access.manage"
   | "reports.export" | "audit.read" | "uniforms.manage" | "about.read"
-  | "employees.shift.manage" | "employees.face.manage" | "face.reports.read";
+  | "employees.shift.manage" | "employees.face.manage" | "face.reports.read"
+  | "voucher.read" | "voucher.create" | "voucher.submit" | "voucher.approve"
+  | "voucher.download" | "voucher.print" | "voucher.import" | "voucher.settings"
+  | "voucher.export";
 
 export interface UserDocument {
   _id: ObjectId;
@@ -425,6 +428,58 @@ export interface AuditLogDocument {
   at: Date;
   reason?: string;
   changes?: Record<string, { before: unknown; after: unknown }>;
+}
+
+export type VoucherStatus = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED";
+export type VoucherSource = "MANUAL" | "EXCEL_IMPORT";
+
+export interface VoucherRowDocument {
+  id: string;
+  lineNo: number;
+  details: string;
+  amountPaise: number;
+}
+
+export interface VoucherDocument {
+  _id: ObjectId;
+  outletId: ObjectId;
+  createdById: ObjectId;
+  updatedById: ObjectId;
+  voucherNo: string;
+  voucherNoNormalized: string;
+  voucherDate: string;
+  receivedFrom: string;
+  onAccountOf: string;
+  name: string;
+  wordsAuto: boolean;
+  wordsManual: string | null;
+  rows: VoucherRowDocument[];
+  totalPaise: number;
+  receivedBy: string;
+  approvedByLabel: string;
+  showSignature: boolean;
+  status: VoucherStatus;
+  submittedAt?: Date;
+  submittedById?: ObjectId;
+  approvedAt?: Date;
+  approvedById?: ObjectId;
+  rejectReason?: string;
+  source: VoucherSource;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface VoucherSignatureDocument {
+  _id: string;
+  fileId: string;
+  filePath: string;
+  provider: "imagekit" | "cloudinary" | "s3" | "local" | "mongodb";
+  mimeType: "image/png";
+  uploadedById: ObjectId;
+  name?: string;
+  isDefault?: boolean;
+  createdAt?: Date;
+  updatedAt: Date;
 }
 
 export interface LoginAttemptDocument {

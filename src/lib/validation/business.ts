@@ -148,6 +148,63 @@ export const attendanceSchema = z.object({
   reason: z.string().trim().max(500).optional(),
 });
 
+const maxVoucherAmountPaise = 10_000_000_000;
+
+export const voucherInputSchema = z
+  .object({
+    voucherNo: z.string().trim().min(1).max(80),
+    voucherDate: dateOnlySchema,
+    receivedFrom: z.string().trim().max(200).default(""),
+    onAccountOf: z.string().trim().max(200).default(""),
+    name: z.string().trim().max(120).default(""),
+    wordsAuto: z.boolean().default(true),
+    wordsManual: z.string().trim().max(500).nullable().default(null),
+    rows: z
+      .array(
+        z.object({
+          id: z.string().trim().min(1).max(80),
+          lineNo: z.number().int().min(1).max(8),
+          details: z.string().trim().max(500),
+          amountPaise: z
+            .number()
+            .int()
+            .min(0)
+            .max(maxVoucherAmountPaise),
+        }),
+      )
+      .min(1)
+      .max(8),
+    receivedBy: z.string().trim().max(120).default(""),
+    approvedByLabel: z.string().trim().max(120).default(""),
+    showSignature: z.boolean().default(true),
+  })
+  .superRefine((voucher, context) => {
+    if (!voucher.rows.some((row) => row.amountPaise > 0)) {
+      context.addIssue({
+        code: "custom",
+        path: ["rows"],
+        message: "Add at least one amount greater than zero.",
+      });
+    }
+    for (const [index, row] of voucher.rows.entries()) {
+      if (row.amountPaise > 0 && !row.details) {
+        context.addIssue({
+          code: "custom",
+          path: ["rows", index, "details"],
+          message: "Details are required when an amount is entered.",
+        });
+      }
+    }
+    const total = voucher.rows.reduce((sum, row) => sum + row.amountPaise, 0);
+    if (!Number.isSafeInteger(total) || total > maxVoucherAmountPaise) {
+      context.addIssue({
+        code: "custom",
+        path: ["rows"],
+        message: "Voucher total exceeds the allowed amount.",
+      });
+    }
+  });
+
 export const advanceSchema = z.object({
   employeeId: objectIdSchema,
   outletId: objectIdSchema,
@@ -281,7 +338,7 @@ export const userProvisionSchema = z
     designationId: objectIdSchema.optional(),
     permissions: z
       .array(z.enum(allPermissionValues))
-      .max(30)
+      .max(allPermissionValues.length)
       .default([]),
     active: z.boolean(),
   })

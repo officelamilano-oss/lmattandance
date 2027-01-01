@@ -60,6 +60,14 @@ export const designationPermissionGroups: Array<{
     permissions: [{ value: "reports.export", label: "View and export reports" }],
   },
   {
+    title: "Vouchers",
+    permissions: [
+      { value: "voucher.read", label: "View outlet vouchers" },
+      { value: "voucher.create", label: "Create outlet vouchers" },
+      { value: "voucher.submit", label: "Submit outlet vouchers for approval" },
+    ],
+  },
+  {
     title: "Face attendance",
     permissions: [
       { value: "face.reports.read", label: "View Face Attendance Reports" },
@@ -68,22 +76,6 @@ export const designationPermissionGroups: Array<{
   {
     title: "About Us",
     permissions: [{ value: "about.read", label: "View About Us" }],
-  },
-  {
-    title: "Outlets",
-    permissions: [{ value: "outlets.manage", label: "Manage outlets" }],
-  },
-  {
-    title: "User management",
-    permissions: [{ value: "access.manage", label: "Manage users and designations" }],
-  },
-  {
-    title: "Active logs",
-    permissions: [{ value: "audit.read", label: "View active logs" }],
-  },
-  {
-    title: "Settings",
-    permissions: [{ value: "settings.manage", label: "Manage settings" }],
   },
 ];
 
@@ -94,6 +86,12 @@ export const mainAdminPermissionValues = [
   "access.manage",
   "settings.manage",
   "audit.read",
+  "voucher.approve",
+  "voucher.download",
+  "voucher.print",
+  "voucher.import",
+  "voucher.settings",
+  "voucher.export",
 ] as const satisfies readonly [Permission, ...Permission[]];
 
 export const allPermissionValues = Array.from(
@@ -105,7 +103,11 @@ export const allPermissionValues = Array.from(
   ]),
 ) as [Permission, ...Permission[]];
 
-export const staffPermissionValues = allPermissionValues;
+const mainAdminPermissionSet = new Set<Permission>(mainAdminPermissionValues);
+
+export const staffPermissionValues = allPermissionValues.filter(
+  (permission) => !mainAdminPermissionSet.has(permission),
+) as [Permission, ...Permission[]];
 export const staffPermissionSet = new Set<Permission>(staffPermissionValues);
 
 export const legacyOutletDefaultPermissions: Permission[] = [
@@ -113,6 +115,9 @@ export const legacyOutletDefaultPermissions: Permission[] = [
   "attendance.read",
   "attendance.write",
   "attendance.submit",
+  "voucher.read",
+  "voucher.create",
+  "voucher.submit",
 ];
 
 export const adminOnlyPages = [

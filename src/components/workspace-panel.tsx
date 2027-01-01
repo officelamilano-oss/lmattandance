@@ -16,6 +16,13 @@
   import { createPortal } from "react-dom";
   import { RoundedSelect } from "@/components/rounded-select";
   import { SearchableMultiPicker } from "@/components/searchable-multi-picker";
+  const VoucherReportExportCard = dynamic(
+    () =>
+      import("@/components/voucher-pages").then(
+        (module) => module.VoucherReportExportCard,
+      ),
+    { ssr: false },
+  );
   import {
     ArrowUpRight,
     Bell,
@@ -1769,7 +1776,11 @@
           <PageHead
             className="attendance-page-head"
             title="Daily attendance"
-            description="Review all outlets or choose one outlet to record attendance. Submit locks marked employees; blank employees remain editable."
+            description={
+              user.role === "OUTLET_USER"
+                ? "Choose an attendance status to submit and lock that employee immediately."
+                : "Review all outlets or choose one outlet to record attendance. Submit locks marked employees; blank employees remain editable."
+            }
             action={
               <div className="toolbar attendance-toolbar">
                 <div className="attendance-search-control">
@@ -1961,7 +1972,9 @@
                             ? `All employees submitted ${formatDateTime(data.day.submittedAt)}`
                             : "All employees submitted"
                           : `${submittedAttendanceCount} of ${attendanceEmployees.length} employees submitted · remaining employees are not locked`
-                        : "Draft · not submitted"}
+                        : user.role === "OUTLET_USER"
+                          ? "No attendance submitted yet"
+                          : "Draft · not submitted"}
                   </p>
                   {data.day?.updatedAt && (
                     <p className="sub-cell">
@@ -2000,7 +2013,7 @@
                       <th>
                         <div className="attendance-status-heading">
                           <span>Status</span>
-                          <button
+                          {user.role !== "OUTLET_USER" && <button
                             type="button"
                             className="attendance-all-present"
                             aria-pressed={canUndoAttendanceAllPresent}
@@ -2080,7 +2093,7 @@
                             }}
                           >
                             {canUndoAttendanceAllPresent ? "Undo P" : "All P"}
-                          </button>
+                          </button>}
                         </div>
                       </th>
                       <th>Submission Status</th>
@@ -2126,11 +2139,23 @@
                                 aria-label={label}
                                 title={label}
                                 aria-pressed={employee.attendanceStatus === status}
-                                disabled={isAttendanceEntryLocked(
-                                  !!employee.attendanceSubmitted,
-                                  user.role,
-                                )}
-                                onClick={() =>
+                                disabled={
+                                  busy ||
+                                  (user.role === "OUTLET_USER" &&
+                                    !canSubmitAttendance) ||
+                                  isAttendanceEntryLocked(
+                                    !!employee.attendanceSubmitted,
+                                    user.role,
+                                  )
+                                }
+                                onClick={() => {
+                                  if (user.role === "OUTLET_USER") {
+                                    void submitOutletAttendanceStatus(
+                                      employee,
+                                      status,
+                                    );
+                                    return;
+                                  }
                                   setData((old) => ({
                                     ...old,
                                     employees: (old.employees ?? []).map((item) =>
@@ -2144,8 +2169,8 @@
                                           }
                                         : item,
                                     ),
-                                  }))
-                                }
+                                  }));
+                                }}
                               >
                                 {shortLabel}
                               </button>
@@ -2245,10 +2270,11 @@
                         Unlock for correction
                       </button>
                     )}
-                  {(attendanceAllOutlets ||
-                    data.day?.status !== "SUBMITTED" ||
-                    !allAttendanceSubmitted ||
-                    isMainAdmin) && (
+                  {user.role !== "OUTLET_USER" &&
+                    (attendanceAllOutlets ||
+                      data.day?.status !== "SUBMITTED" ||
+                      !allAttendanceSubmitted ||
+                      isMainAdmin) && (
                     <>
                       <button
                         disabled={
@@ -2275,6 +2301,12 @@
                         <Send size={16} /> Submit & lock
                       </button>
                     </>
+                  )}
+                  {user.role === "OUTLET_USER" && !canSubmitAttendance && (
+                    <span className="sub-cell">
+                      Attendance submit permission is required to record
+                      attendance.
+                    </span>
                   )}
                   {!attendanceAllOutlets &&
                     allAttendanceSubmitted &&
@@ -2603,6 +2635,61 @@
           )}
         </div>
       );
+
+    async function submitOutletAttendanceStatus(
+      employee: Employee,
+      status: AttendanceStatus,
+    ) {
+      const outletId = attendanceAllOutlets
+        ? employee.outletId
+        : attendanceOutletId;
+      if (!outletId || !canSubmitAttendance) return;
+
+      setBusy(true);
+      setError("");
+      setSuccess("");
+      try {
+        const result = await request<{
+          submittedEmployeeCount: number;
+          failures: Array<{ employeeName: string; reason: string }>;
+        }>("/api/attendance", {
+          method: "PUT",
+          body: JSON.stringify({
+            outletId,
+            date,
+            entries: [{ employeeId: employee._id, status }],
+            clearEmployeeIds: [],
+            versions: [
+              {
+                employeeId: employee._id,
+                updatedAt: employee.attendanceEntryUpdatedAt ?? null,
+              },
+            ],
+            action: "SUBMIT",
+          }),
+        });
+        if (result.failures.length || result.submittedEmployeeCount !== 1) {
+          setError(
+            result.failures
+              .map((failure) => `${failure.employeeName}: ${failure.reason}`)
+              .join(" ") ||
+            "Attendance could not be submitted. Refresh and retry.",
+          );
+          void reload(undefined, true);
+          return;
+        }
+        setSuccess(`${employee.fullName}'s attendance submitted and locked.`);
+        void reload(undefined, true);
+      } catch (caught) {
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : "Unable to submit attendance.",
+        );
+      } finally {
+        setBusy(false);
+      }
+    }
 
     async function saveAttendance(action: "SAVE" | "SUBMIT") {
       if (hasAdminSubmittedCorrection) {
@@ -5466,7 +5553,13 @@
       );
 
     if (section === "reports")
-      return <ReportsPanel outlets={activeOutlets} enabled={outletsLoaded} />;
+      return (
+        <ReportsPanel
+          outlets={activeOutlets}
+          enabled={outletsLoaded}
+          isMainAdmin={user.role === "MAIN_ADMIN"}
+        />
+      );
     if (section === "activeLogs")
       return (
         <div className="content-area">
@@ -9741,9 +9834,11 @@
   function ReportsPanel({
     outlets,
     enabled,
+    isMainAdmin,
   }: {
     outlets: Outlet[];
     enabled: boolean;
+    isMainAdmin: boolean;
   }) {
     const [kind, setKind] = useState("attendance");
     const [outletSelection, setOutletSelection] = useState<string[] | null>(
@@ -10153,6 +10248,9 @@
               description={`${formatDate(from)} to ${formatDate(to)} · Counts, status dates, and salary details when permitted.`}
             />
           </div>
+        )}
+        {isMainAdmin && (
+          <VoucherReportExportCard outlets={outlets} />
         )}
       </div>
     );

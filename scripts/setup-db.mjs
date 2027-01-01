@@ -260,6 +260,26 @@ try {
       { name: "loan_transactions_loan_created" },
     ],
     [
+      "vouchers",
+      { outletId: 1, voucherNoNormalized: 1 },
+      { unique: true, name: "vouchers_outlet_number_unique" },
+    ],
+    [
+      "vouchers",
+      { outletId: 1, status: 1, voucherDate: -1 },
+      { name: "vouchers_outlet_status_date" },
+    ],
+    [
+      "vouchers",
+      { status: 1, voucherDate: -1 },
+      { name: "vouchers_status_date" },
+    ],
+    [
+      "voucherRateLimits",
+      { expiresAt: 1 },
+      { expireAfterSeconds: 0, name: "voucher_rate_limit_expiry" },
+    ],
+    [
       "salaryRecords",
       { employeeId: 1, month: 1, periodStart: 1 },
       {
