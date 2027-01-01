@@ -3,6 +3,7 @@
   import { getActor, assertOutletAccess } from "@/lib/permissions";
   import { getDb } from "@/lib/mongodb";
   import { apiError } from "@/lib/http";
+  import { compareEmployeeSequence } from "@/lib/employee-order";
   import {
     calculateLoanInstallment,
     calculateAttendancePayroll,
@@ -121,8 +122,10 @@
         outletIds.length
           ? db
               .collection<EmployeeDocument>("employees")
-              .find({ outletId: { $in: outletIds } })
-              .sort({ fullName: 1 })
+              .find({
+                outletId: { $in: outletIds },
+                approvalStatus: { $nin: ["PENDING", "REJECTED"] },
+              })
               .toArray()
           : Promise.resolve([]),
         outletIds.length
@@ -141,6 +144,15 @@
       ]);
       if (requestedOutletIds && outlets.length !== requestedOutletIds.length)
         throw new Error("NOT_FOUND");
+      const outletSequence = new Map(
+        outlets.map((outlet, index) => [outlet._id.toHexString(), index]),
+      );
+      employees.sort((left, right) => {
+        const outletOrder =
+          (outletSequence.get(left.outletId.toHexString()) ?? Number.MAX_SAFE_INTEGER) -
+          (outletSequence.get(right.outletId.toHexString()) ?? Number.MAX_SAFE_INTEGER);
+        return outletOrder || compareEmployeeSequence(left, right);
+      });
       const employeeById = new Map(
         employees.map((employee) => [employee._id.toHexString(), employee]),
       );

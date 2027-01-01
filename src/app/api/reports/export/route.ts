@@ -4,6 +4,7 @@ import { connection, NextResponse } from "next/server";
 import { getActor, assertOutletAccess } from "@/lib/permissions";
 import { getDb } from "@/lib/mongodb";
 import { apiError } from "@/lib/http";
+import { compareEmployeeSequence } from "@/lib/employee-order";
 import {
   calculateLoanInstallment,
   calculateAttendancePayroll,
@@ -490,9 +491,11 @@ async function getRows(
     .collection<EmployeeDocument>("employees")
     .find({
       outletId: outlet._id,
+      approvalStatus: { $nin: ["PENDING", "REJECTED"] },
       ...(employeeId ? { _id: new ObjectId(employeeId) } : {}),
     })
     .toArray();
+  employees.sort(compareEmployeeSequence);
   const employeeById = new Map(
     employees.map((employee) => [employee._id.toHexString(), employee]),
   );
