@@ -571,25 +571,37 @@ export function VoucherListPage({
 
   useEffect(() => {
     let active = true;
-    const outletRequest = admin
-      ? requestJson<VoucherOutlet[]>("/api/vouchers/outlets")
-      : Promise.resolve([] as VoucherOutlet[]);
     void (async () => {
       try {
-        const [, outletResult] = await Promise.all([
-          loadVouchers(),
-          outletRequest,
-        ]);
-        if (active) {
-          setOutlets(outletResult);
-        }
+        await loadVouchers();
       } catch (caught) {
         if (active)
-          setError(caught instanceof Error ? caught.message : "Unable to load vouchers.");
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Unable to load vouchers.",
+          );
       } finally {
         if (active) setInitialLoading(false);
       }
     })();
+    if (admin) {
+      void (async () => {
+        try {
+          const result = await requestJson<VoucherOutlet[]>(
+            "/api/vouchers/outlets",
+          );
+          if (active) setOutlets(result);
+        } catch (caught) {
+          if (active)
+            setError(
+              caught instanceof Error
+                ? caught.message
+                : "Unable to load voucher outlets.",
+            );
+        }
+      })();
+    }
     return () => {
       active = false;
     };
@@ -863,8 +875,8 @@ export function VoucherListPage({
                     </td>
                   )}
                   <td>{voucher.voucherNo}</td>
-                  {admin && <td>{voucher.outlet?.code ?? ""} · {voucher.outlet?.name ?? ""}</td>}
-                  <td>{voucher.voucherDate}</td>
+                  {admin && <td>{voucher.outlet?.name ?? ""}</td>}
+                  <td>{formatVoucherDate(voucher.voucherDate)}</td>
                   <td>{voucher.receivedFrom}</td>
                   <td>{formatAmount(voucher.totalPaise)}</td>
                   <td>
@@ -1065,7 +1077,7 @@ export function VoucherEditorPage({
   const [outlets, setOutlets] = useState<VoucherOutlet[]>([]);
   const [selectedOutletId, setSelectedOutletId] = useState("");
   const [numberRefresh, setNumberRefresh] = useState(0);
-  const [outletsLoading, setOutletsLoading] = useState(!voucherId);
+  const [outletsLoading, setOutletsLoading] = useState(admin && !voucherId);
   const [existing, setExisting] = useState<VoucherView | null>(null);
   const [loading, setLoading] = useState(Boolean(voucherId));
   const [numberLoading, setNumberLoading] = useState(!voucherId && !admin);

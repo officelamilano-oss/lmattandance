@@ -16532,6 +16532,18 @@ body:has(.mobile-scrim) {
   justify-content: flex-end;
 }
 
+.vc-signature-slot {
+  display: flex;
+  min-height: 15mm;
+  flex: 0 0 12mm;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+.vc-signature-slot.has-signature {
+  flex: 0 0 auto;
+}
+
 /* approver signature (transparent PNG) */
 .vc-sign {
   display: block;

@@ -532,10 +532,15 @@ export function VoucherPaper({
         >
           <span className="vc-lbl">Approved by :</span>
           <span className="vc-val">{data.approvedBy}</span>
-          {signature && data.showSignature ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img className="vc-sign" src={signature} alt="" />
-          ) : null}
+          <span
+            className={`vc-signature-slot${signature && data.showSignature ? " has-signature" : ""}`}
+            aria-hidden="true"
+          >
+            {signature && data.showSignature ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="vc-sign" src={signature} alt="" />
+            ) : null}
+          </span>
         </div>
       </div>
     </article>
