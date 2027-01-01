@@ -81,9 +81,31 @@ export const designationPermissionGroups: Array<{
   },
   {
     title: "Notes",
-    permissions: [{ value: "notes.hide", label: "Hide Notes from this user" }],
+    permissions: [{ value: "notes.hide", label: "Show Notes to this user" }],
   },
 ];
+
+export function isPermissionToggleOn(
+  permission: Permission,
+  permissions: readonly Permission[],
+) {
+  return permission === "notes.hide"
+    ? !permissions.includes("notes.hide")
+    : permissions.includes(permission);
+}
+
+export function setPermissionToggle(
+  permission: Permission,
+  permissions: readonly Permission[],
+  enabled: boolean,
+): Permission[] {
+  const withoutPermission = permissions.filter((value) => value !== permission);
+  if (permission === "notes.hide")
+    return enabled
+      ? withoutPermission
+      : [...withoutPermission, "notes.hide"];
+  return enabled ? [...withoutPermission, permission] : withoutPermission;
+}
 
 export function canViewNotes(
   role: UserRole,

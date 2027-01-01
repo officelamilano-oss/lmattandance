@@ -80,7 +80,9 @@
   import {
     designationPermissionGroups,
     designationOnlyPermissionSet,
+    isPermissionToggleOn,
     legacyOutletDefaultPermissions,
+    setPermissionToggle,
   } from "@/lib/access-control";
   import { useEmployeeAttendanceReport } from "@/lib/use-employee-attendance-report";
   import { clientRequestCache } from "@/lib/client-request-cache";
@@ -8739,7 +8741,12 @@
                     <div className="designation-permissions-heading">
                       <strong>App page and action permissions</strong>
               <span>
-                {permissions.length} selected · applies to assigned users
+                {permissionGroups
+                  .flatMap((group) => group.permissions)
+                  .filter((permission) =>
+                    isPermissionToggleOn(permission.value, permissions),
+                  ).length}{" "}
+                selected · applies to assigned users
               </span>
                     </div>
                     {permissionGroups.map((group) => (
@@ -8760,14 +8767,17 @@
                               <input
                                 type="checkbox"
                                 role="switch"
-                                checked={permissions.includes(permission.value)}
+                                checked={isPermissionToggleOn(
+                                  permission.value,
+                                  permissions,
+                                )}
                                 onChange={(event) =>
                                   setPermissions((current) =>
-                                    event.target.checked
-                                      ? [...current, permission.value]
-                                      : current.filter(
-                                          (value) => value !== permission.value,
-                                        ),
+                                    setPermissionToggle(
+                                      permission.value,
+                                      current,
+                                      event.target.checked,
+                                    ),
                                   )
                                 }
                               />
@@ -8823,7 +8833,7 @@
     const [outletIds, setOutletIds] = useState<string[]>(
       (item.outletIds ?? []).map(String),
     );
-    const [permissions, setPermissions] = useState<string[]>(
+    const [permissions, setPermissions] = useState<Permission[]>(
       item.designationId || item.permissionsCustomized
         ? item.permissions ?? []
         : item.role === "OUTLET_USER"
@@ -8982,16 +8992,19 @@
                           role="switch"
                           checked={
                             role === "MAIN_ADMIN" ||
-                            permissions.includes(permission.value)
+                            isPermissionToggleOn(
+                              permission.value,
+                              permissions,
+                            )
                           }
                           disabled={role === "MAIN_ADMIN"}
                           onChange={(event) =>
                             setPermissions((current) =>
-                              event.target.checked
-                                ? [...current, permission.value]
-                                : current.filter(
-                                    (value) => value !== permission.value,
-                                  ),
+                              setPermissionToggle(
+                                permission.value,
+                                current,
+                                event.target.checked,
+                              ),
                             )
                           }
                         />

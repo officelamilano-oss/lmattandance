@@ -706,3 +706,113 @@
   .nt-back { flex: 1; }
   .nt-actions { margin-left: auto; }
 }
+
+.nt-outlet-picker {
+  display: grid;
+  width: min(100%, 420px);
+  gap: 6px;
+  margin: 0 0 16px;
+}
+
+.nt-admin-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.nt-admin-controls .field {
+  display: grid;
+  min-width: min(100%, 300px);
+  gap: 6px;
+}
+
+.nt-admin-controls select {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #c9c9ce;
+  border-radius: 10px;
+  background: #fff;
+  color: #1b1b1f;
+}
+
+.nt-admin-notes {
+  margin-top: 24px;
+}
+
+.nt-admin-notes-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.nt-admin-notes-heading h2,
+.nt-admin-note-card h3 {
+  margin: 0;
+}
+
+.nt-admin-notes-heading p {
+  margin: 4px 0 0;
+  color: #68686f;
+}
+
+.nt-admin-note-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+}
+
+.nt-admin-note-card {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #dedee3;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.nt-admin-note-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.nt-admin-note-card time,
+.nt-admin-note-locked {
+  color: #68686f;
+  font-size: 12px;
+}
+
+.nt-admin-note-card pre {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: inherit;
+}
+
+.nt-admin-note-locked {
+  display: inline-block;
+  margin-top: 10px;
+}
+
+:root[data-theme="dark"] .nt-admin-controls select,
+:root[data-theme="dark"] .nt-admin-note-card,
+.dark .nt-admin-controls select,
+.dark .nt-admin-note-card {
+  border-color: #3a3a3c;
+  background: #1c1c1e;
+  color: #fff;
+}
+
+:root[data-theme="dark"] .nt-admin-notes-heading p,
+:root[data-theme="dark"] .nt-admin-note-card time,
+:root[data-theme="dark"] .nt-admin-note-locked,
+.dark .nt-admin-notes-heading p,
+.dark .nt-admin-note-card time,
+.dark .nt-admin-note-locked {
+  color: #a1a1a6;
+}

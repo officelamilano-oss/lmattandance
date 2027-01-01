@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   useCallback,
@@ -16,7 +16,10 @@ import type { Permission, UserRole } from "@/lib/models";
 import type { AdvanceView, WorkspaceData } from "@/lib/ui-types";
 import type { DesktopSyncStatus } from "@/types/desktop-app";
 import { clientRequestCache } from "@/lib/client-request-cache";
-import { canViewNotes } from "@/lib/access-control";
+import {
+  allPermissionValues,
+  canViewNotes,
+} from "@/lib/access-control";
 
 type AppNotification = {
   id: string;
@@ -78,7 +81,9 @@ function updateUiPreference(key: string, value: string) {
 
 export function AppShell({ children, user }: { children: React.ReactNode; user: { name: string; email: string; role: UserRole; permissions: Permission[] } }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [permissions, setPermissions] = useState(user.permissions);
   const darkMode = useSyncExternalStore(
     subscribeToUiPreferences,
     getDarkModeSnapshot,
@@ -99,8 +104,71 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
   const notificationRequestActive = useRef(false);
   const cacheUserEmail = useRef(user.email);
   const sidebarProfileMenuRef = useRef<HTMLDetailsElement>(null);
-  const canReadDashboard = user.permissions.includes("dashboard.read");
-  const canReadAdvances = user.permissions.includes("advances.read");
+  const canReadDashboard = permissions.includes("dashboard.read");
+  const canReadAdvances = permissions.includes("advances.read");
+  useEffect(() => {
+    let active = true;
+    let requestActive = false;
+    const allowedPermissions = new Set<string>(allPermissionValues);
+    const refreshPermissions = async () => {
+      if (requestActive) return;
+      requestActive = true;
+      try {
+        const response = await fetch("/api/session/permissions", {
+          cache: "no-store",
+        });
+        if (response.status === 401) return;
+        if (!response.ok)
+          throw new Error("Unable to refresh account permissions.");
+        const payload = (await response.json()) as { permissions?: unknown };
+        const receivedPermissions = payload.permissions;
+        if (!Array.isArray(receivedPermissions))
+          throw new Error("The server returned invalid account permissions.");
+        const validatedPermissions = receivedPermissions.filter(
+          (permission): permission is Permission =>
+            typeof permission === "string" &&
+            allowedPermissions.has(permission),
+        );
+        if (validatedPermissions.length !== receivedPermissions.length)
+          throw new Error("The server returned invalid account permissions.");
+        if (active)
+          setPermissions((current) =>
+            current.length === validatedPermissions.length &&
+            current.every(
+              (permission, index) =>
+                permission === validatedPermissions[index],
+            )
+              ? current
+              : validatedPermissions,
+          );
+      } catch (error) {
+        console.error("Unable to refresh account permissions.", error);
+      } finally {
+        requestActive = false;
+      }
+    };
+    const handleFocus = () => void refreshPermissions();
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") handleFocus();
+    };
+    void refreshPermissions();
+    window.addEventListener("focus", handleFocus);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    const interval = window.setInterval(handleFocus, 30_000);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.clearInterval(interval);
+    };
+  }, [user.email]);
+  useEffect(() => {
+    if (
+      pathname === "/notes" &&
+      !canViewNotes(user.role, permissions)
+    )
+      router.replace("/unauthorized");
+  }, [pathname, permissions, router, user.role]);
   useEffect(() => {
     if (cacheUserEmail.current === user.email) return;
     clientRequestCache.clear();
@@ -311,13 +379,13 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
     if (item.mainAdminOnly) return false;
     if (
       item.hiddenByPermission === "notes.hide" &&
-      !canViewNotes(user.role, user.permissions)
+      !canViewNotes(user.role, permissions)
     )
       return false;
     return (
       item.always ||
       (item.permission !== undefined &&
-        user.permissions.includes(item.permission))
+        permissions.includes(item.permission))
     );
   });
   return (
@@ -457,8 +525,8 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
           </div>
           <div className="topbar-right">
             <span className="topbar-date">AMS powered by Roshan</span>
-            {(user.permissions.includes("dashboard.read") ||
-              user.permissions.includes("advances.read")) && (
+            {(permissions.includes("dashboard.read") ||
+              permissions.includes("advances.read")) && (
               <button
                 className="topbar-utility notification-trigger"
                 type="button"

@@ -55,6 +55,13 @@ type Note = {
 };
 
 type Store = { version: 1; folders: FolderItem[]; notes: Note[] };
+type OutletOption = { id: string; code: string; name: string };
+type NoteCreator = {
+  id: string;
+  name: string;
+  email: string;
+  noteCount: number;
+};
 
 type FolderView = "all" | "deleted" | string;
 type SaveState = "saved" | "saving" | "error";
@@ -580,11 +587,20 @@ function NoteEditor({
 /* ------------------------------------------------------------------ */
 /* Notes app                                                           */
 /* ------------------------------------------------------------------ */
-function NotesApp({ userId }: { userId: string }) {
+function NotesApp({
+  userId,
+  outlets,
+}: {
+  userId: string;
+  outlets: OutletOption[];
+}) {
   const [store, setStore] = useState<Store>(defaultStore);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const [selectedOutletId, setSelectedOutletId] = useState(
+    () => (outlets.length === 1 ? outlets[0].id : ""),
+  );
   const [folderView, setFolderView] = useState<FolderView>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -605,12 +621,17 @@ function NotesApp({ userId }: { userId: string }) {
   useEffect(() => {
     let cancelled = false;
     async function loadSharedStore() {
+      if (!selectedOutletId) {
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setLoadError("");
       try {
         const sourceId = getMigrationSourceId(userId);
+        const outletQuery = `outletId=${encodeURIComponent(selectedOutletId)}`;
         const response = await fetch(
-          `/api/notes?sourceId=${encodeURIComponent(sourceId)}`,
+          `/api/notes?sourceId=${encodeURIComponent(sourceId)}&${outletQuery}`,
           { cache: "no-store" },
         );
         const payload = (await response.json()) as {
@@ -619,15 +640,19 @@ function NotesApp({ userId }: { userId: string }) {
           migrationNeeded?: boolean;
         };
         if (!response.ok || !payload.store)
-          throw new Error(payload.error ?? "Unable to load shared notes.");
+          throw new Error(payload.error ?? "Unable to load your notes.");
 
         let loadedStore = payload.store;
         if (payload.migrationNeeded) {
           const legacyStore = loadLegacyStore(userId);
-          const migrationResponse = await fetch("/api/notes", {
+          const migrationResponse = await fetch(`/api/notes?${outletQuery}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ sourceId, store: legacyStore }),
+            body: JSON.stringify({
+              sourceId,
+              outletId: selectedOutletId,
+              store: legacyStore,
+            }),
           });
           const migrationPayload = (await migrationResponse.json()) as {
             error?: string;
@@ -648,7 +673,7 @@ function NotesApp({ userId }: { userId: string }) {
       } catch (error) {
         if (cancelled) return;
         setLoadError(
-          error instanceof Error ? error.message : "Unable to load shared notes.",
+          error instanceof Error ? error.message : "Unable to load your notes.",
         );
         setLoading(false);
       }
@@ -657,7 +682,7 @@ function NotesApp({ userId }: { userId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [userId, loadAttempt]);
+  }, [userId, selectedOutletId, loadAttempt]);
 
   useEffect(() => {
     if (loading || persistedStoreRef.current === store) return;
@@ -665,14 +690,17 @@ function NotesApp({ userId }: { userId: string }) {
     const timer = window.setTimeout(() => {
       setSaveState("saving");
       const save = async () => {
-        const response = await fetch("/api/notes", {
+        const response = await fetch(
+          `/api/notes?outletId=${encodeURIComponent(selectedOutletId)}`,
+          {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(targetStore),
-        });
+          },
+        );
         const payload = (await response.json()) as { error?: string };
         if (!response.ok)
-          throw new Error(payload.error ?? "Unable to save shared notes.");
+          throw new Error(payload.error ?? "Unable to save your notes.");
         persistedStoreRef.current = targetStore;
         if (storeRef.current === targetStore) setSaveState("saved");
       };
@@ -681,18 +709,21 @@ function NotesApp({ userId }: { userId: string }) {
       });
     }, 350);
     return () => window.clearTimeout(timer);
-  }, [loading, store]);
+  }, [loading, selectedOutletId, store]);
 
   useEffect(() => {
     const flush = () => {
       const pendingStore = storeRef.current;
       if (loading || persistedStoreRef.current === pendingStore) return;
-      void fetch("/api/notes", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(pendingStore),
-        keepalive: true,
-      }).then((response) => {
+      void fetch(
+        `/api/notes?outletId=${encodeURIComponent(selectedOutletId)}`,
+        {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(pendingStore),
+          keepalive: true,
+        },
+      ).then((response) => {
         if (!response.ok) setSaveState("error");
         else persistedStoreRef.current = pendingStore;
       }).catch(() => setSaveState("error"));
@@ -710,7 +741,7 @@ function NotesApp({ userId }: { userId: string }) {
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [loading]);
+  }, [loading, selectedOutletId]);
 
   /* ---------- derived data ---------- */
   const folderName = (id: string) =>
@@ -765,6 +796,53 @@ function NotesApp({ userId }: { userId: string }) {
       : folderView === "deleted"
         ? "Recently Deleted"
         : folderName(folderView);
+  const selectedOutlet = outlets.find(
+    (outlet) => outlet.id === selectedOutletId,
+  );
+  const outletPicker =
+    outlets.length > 1 ? (
+      <label className="field nt-outlet-picker">
+        <span>Outlet</span>
+        <select
+          value={selectedOutletId}
+          onChange={(event) => {
+            persistedStoreRef.current = null;
+            setStore(defaultStore());
+            setLoadError("");
+            setLoading(true);
+            setSelectedOutletId(event.target.value);
+          }}
+        >
+          <option value="">Choose outlet</option>
+          {outlets.map((outlet) => (
+            <option key={outlet.id} value={outlet.id}>
+              {outlet.code} · {outlet.name}
+            </option>
+          ))}
+        </select>
+      </label>
+    ) : null;
+
+  if (!outlets.length || (outlets.length > 1 && !selectedOutletId)) {
+    return (
+      <div className="content-area">
+        <header className="page-head">
+          <div>
+            <div className="eyebrow">Workspace</div>
+            <h1>Notes</h1>
+            <p>Private to you; Main Admin can review notes by outlet and user.</p>
+          </div>
+        </header>
+        {outlets.length ? (
+          outletPicker
+        ) : (
+          <div className="notice notice-error">
+            No active outlet is assigned to your account.
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (loading || loadError) {
     return (
@@ -774,11 +852,12 @@ function NotesApp({ userId }: { userId: string }) {
             <div className="eyebrow">Workspace</div>
             <h1>Notes</h1>
             <p>
-              Shared with everyone signed in to this workspace; Face ID does not
-              encrypt note data.
+              Private to you at {selectedOutlet?.name}; Main Admin can review
+              notes by outlet and user. Face ID does not encrypt note data.
             </p>
           </div>
         </header>
+        {outletPicker}
         {loadError ? (
           <div role="alert">
             <p>{loadError}</p>
@@ -791,7 +870,7 @@ function NotesApp({ userId }: { userId: string }) {
             </button>
           </div>
         ) : (
-          <p>Loading shared notes...</p>
+          <p>Loading your notes...</p>
         )}
       </div>
     );
@@ -1005,11 +1084,12 @@ function NotesApp({ userId }: { userId: string }) {
           <div className="eyebrow">Workspace</div>
           <h1>Notes</h1>
           <p>
-            Shared with everyone signed in to this workspace; Face ID does not
-            encrypt note data.
+            Private to you at {selectedOutlet?.name}; Main Admin can review
+            notes by outlet and user. Face ID does not encrypt note data.
           </p>
         </div>
       </header>
+      {outletPicker}
 
       <div className="nt-app" data-view={mobileView}>
         {/* ------------------------ folders ------------------------ */}
@@ -1245,10 +1325,250 @@ function NotesApp({ userId }: { userId: string }) {
   );
 }
 
+function NotesAdminViewer() {
+  const [outlets, setOutlets] = useState<OutletOption[]>([]);
+  const [legacyAvailable, setLegacyAvailable] = useState(false);
+  const [selectedScope, setSelectedScope] = useState("");
+  const [creators, setCreators] = useState<NoteCreator[]>([]);
+  const [selectedCreatorId, setSelectedCreatorId] = useState("");
+  const [store, setStore] = useState<Store | null>(null);
+  const [ownerName, setOwnerName] = useState("");
+  const [ownerEmail, setOwnerEmail] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const requestId = useRef(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await fetch("/api/notes?outlets=1", {
+          cache: "no-store",
+        });
+        const payload = (await response.json()) as {
+          error?: string;
+          outlets?: OutletOption[];
+          legacyAvailable?: boolean;
+        };
+        if (!response.ok || !payload.outlets)
+          throw new Error(payload.error ?? "Unable to load outlet notes.");
+        if (cancelled) return;
+        setOutlets(payload.outlets);
+        setLegacyAvailable(Boolean(payload.legacyAvailable));
+        setLoading(false);
+      } catch (caught) {
+        if (cancelled) return;
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : "Unable to load outlet notes.",
+        );
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function selectScope(scope: string) {
+    const currentRequest = ++requestId.current;
+    setSelectedScope(scope);
+    setSelectedCreatorId("");
+    setCreators([]);
+    setStore(null);
+    setOwnerName("");
+    setOwnerEmail("");
+    setError("");
+    if (!scope) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    try {
+      if (scope === "general") {
+        const response = await fetch("/api/notes?legacy=1", {
+          cache: "no-store",
+        });
+        const payload = (await response.json()) as {
+          error?: string;
+          store?: Store;
+          ownerName?: string;
+        };
+        if (!response.ok || !payload.store)
+          throw new Error(payload.error ?? "Unable to load unassigned notes.");
+        if (currentRequest !== requestId.current) return;
+        setStore(payload.store);
+        setOwnerName(payload.ownerName ?? "General / Unassigned");
+      } else {
+        const response = await fetch(
+          `/api/notes?outletId=${encodeURIComponent(scope)}`,
+          { cache: "no-store" },
+        );
+        const payload = (await response.json()) as {
+          error?: string;
+          creators?: NoteCreator[];
+        };
+        if (!response.ok || !payload.creators)
+          throw new Error(payload.error ?? "Unable to load outlet note owners.");
+        if (currentRequest !== requestId.current) return;
+        setCreators(payload.creators);
+      }
+    } catch (caught) {
+      if (currentRequest === requestId.current)
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : "Unable to load notes.",
+        );
+    } finally {
+      if (currentRequest === requestId.current) setLoading(false);
+    }
+  }
+
+  async function selectCreator(creatorId: string) {
+    const currentRequest = ++requestId.current;
+    setSelectedCreatorId(creatorId);
+    setStore(null);
+    setOwnerName("");
+    setOwnerEmail("");
+    setError("");
+    if (!creatorId || !selectedScope) return;
+
+    setLoading(true);
+    try {
+      const params = new URLSearchParams({
+        outletId: selectedScope,
+        creatorId,
+      });
+      const response = await fetch(`/api/notes?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const payload = (await response.json()) as {
+        error?: string;
+        store?: Store;
+        creator?: { name: string; email: string };
+      };
+      if (!response.ok || !payload.store || !payload.creator)
+        throw new Error(payload.error ?? "Unable to load this user's notes.");
+      if (currentRequest !== requestId.current) return;
+      setStore(payload.store);
+      setOwnerName(payload.creator.name);
+      setOwnerEmail(payload.creator.email);
+    } catch (caught) {
+      if (currentRequest === requestId.current)
+        setError(
+          caught instanceof Error
+            ? caught.message
+            : "Unable to load this user's notes.",
+        );
+    } finally {
+      if (currentRequest === requestId.current) setLoading(false);
+    }
+  }
+
+  const visibleNotes = (store?.notes ?? [])
+    .filter((note) => !note.deletedAt)
+    .sort((left, right) => right.updatedAt - left.updatedAt);
+
+  return (
+    <div className="content-area nt-admin-view">
+      <header className="page-head">
+        <div>
+          <div className="eyebrow">Workspace / Admin</div>
+          <h1>Outlet Notes</h1>
+          <p>Private notes are visible only to their creator and Main Admin.</p>
+        </div>
+      </header>
+
+      <div className="nt-admin-controls">
+        <label className="field">
+          <span>Outlet</span>
+          <select
+            value={selectedScope}
+            disabled={loading && !outlets.length}
+            onChange={(event) => void selectScope(event.target.value)}
+          >
+            <option value="">Choose outlet</option>
+            {legacyAvailable && (
+              <option value="general">General / Unassigned (existing notes)</option>
+            )}
+            {outlets.map((outlet) => (
+              <option key={outlet.id} value={outlet.id}>
+                {outlet.code} · {outlet.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        {selectedScope && selectedScope !== "general" && (
+          <label className="field">
+            <span>Note creator</span>
+            <select
+              value={selectedCreatorId}
+              onChange={(event) => void selectCreator(event.target.value)}
+            >
+              <option value="">Choose user</option>
+              {creators.map((creator) => (
+                <option key={creator.id} value={creator.id}>
+                  {creator.name} · {creator.email} ({creator.noteCount})
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+
+      {error && <div className="notice notice-error" role="alert">{error}</div>}
+      {loading ? (
+        <p>Loading notes...</p>
+      ) : store ? (
+        <section className="nt-admin-notes">
+          <header className="nt-admin-notes-heading">
+            <div>
+              <h2>{ownerName || "Notes"}</h2>
+              {ownerEmail && <p>{ownerEmail}</p>}
+            </div>
+            <span>{visibleNotes.length} saved notes</span>
+          </header>
+          {visibleNotes.length ? (
+            <div className="nt-admin-note-grid">
+              {visibleNotes.map((note) => (
+                <article className="nt-admin-note-card" key={note.id}>
+                  <header>
+                    <h3>{titleOf(note)}</h3>
+                    <time>
+                      {new Date(note.updatedAt).toLocaleString("en-IN")}
+                    </time>
+                  </header>
+                  {note.locked && <span className="nt-admin-note-locked">Locked by creator</span>}
+                  <pre>{note.text || "No text content"}</pre>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p>No saved notes for this selection.</p>
+          )}
+        </section>
+      ) : selectedScope && selectedScope !== "general" && !creators.length ? (
+        <p>No users with saved notes at this outlet yet.</p>
+      ) : null}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /* Page export (client-only, taaki localStorage hydration me na ude)   */
 /* ------------------------------------------------------------------ */
-export function NotesPage({ userId }: { userId: string }) {
+export function NotesPage({
+  userId,
+  outlets = [],
+  admin = false,
+}: {
+  userId?: string;
+  outlets?: OutletOption[];
+  admin?: boolean;
+}) {
   const mounted = useSyncExternalStore(
     subscribeToHydration,
     getClientSnapshot,
@@ -1269,5 +1589,7 @@ export function NotesPage({ userId }: { userId: string }) {
     );
   }
 
-  return <NotesApp userId={userId} />;
+  if (admin) return <NotesAdminViewer />;
+  if (!userId) return null;
+  return <NotesApp userId={userId} outlets={outlets} />;
 }
