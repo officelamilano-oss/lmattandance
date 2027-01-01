@@ -16345,6 +16345,10 @@ body:has(.mobile-scrim) {
   white-space: nowrap;
 }
 
+.vc-title-krishna {
+  font-size: 16pt;
+}
+
 .vc-no {
   grid-column: 3;
   display: flex;

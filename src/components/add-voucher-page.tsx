@@ -408,7 +408,11 @@ export function VoucherPaper({
     <article className={className}>
       {/* Row 1: title in the center, No. on the right */}
       <div className="vc-top">
-        <div className="vc-title">{companyName}</div>
+        <div
+          className={`vc-title${companyName === "Krishna Hospitality" ? " vc-title-krishna" : ""}`}
+        >
+          {companyName}
+        </div>
         <div
           className="vc-no"
           data-vc-highlight={highlightField === "voucherNumber" ? "true" : undefined}
