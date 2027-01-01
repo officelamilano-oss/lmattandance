@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import {
   Fragment,
   useCallback,
@@ -520,11 +520,18 @@ export function VoucherListPage({
   canSeeSignature?: boolean;
 }) {
   const router = useRouter();
-  const { signature } = useVoucherSignature(canSeeSignature);
+  const {
+    signature,
+    loaded: signatureLoaded,
+    error: signatureError,
+  } = useVoucherSignature(canSeeSignature);
   const [vouchers, setVouchers] = useState<VoucherView[]>([]);
   const [outlets, setOutlets] = useState<VoucherOutlet[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
   const [selected, setSelected] = useState<string[]>([]);
+  const [printingVouchers, setPrintingVouchers] = useState<VoucherView[] | null>(
+    null,
+  );
   const [preview, setPreview] = useState<VoucherView | null>(null);
   const [textStyle, setTextStyle] = useState<TextStyle>("normal");
   const [status, setStatus] = useState("");
@@ -626,6 +633,57 @@ export function VoucherListPage({
     setBusy(true);
     setError("");
     try {
+      if (action === "PRINT") {
+        if (signatureError)
+          throw new Error(`Cannot print without the saved signature: ${signatureError}`);
+        if (!signatureLoaded)
+          throw new Error("The saved signature is still loading. Try again shortly.");
+        const selectedVouchers = ids.map((id) =>
+          vouchers.find((voucher) => voucher._id === id),
+        );
+        if (selectedVouchers.some((voucher) => !voucher))
+          throw new Error("A selected voucher is no longer available. Reload the list.");
+
+        const auditResult = requestJson("/api/vouchers/output", {
+          method: "POST",
+          body: JSON.stringify({ action, ids }),
+        }).then(
+          () => null,
+          (caught: unknown) => caught,
+        );
+        flushSync(() =>
+          setPrintingVouchers(
+            selectedVouchers.filter(
+              (voucher): voucher is VoucherView => Boolean(voucher),
+            ),
+          ),
+        );
+        let printError: unknown;
+        try {
+          window.print();
+        } catch (caught) {
+          printError = caught;
+        } finally {
+          flushSync(() => setPrintingVouchers(null));
+        }
+        const auditError = await auditResult;
+        if (printError)
+          throw new Error(
+            printError instanceof Error
+              ? printError.message
+              : "Unable to open the print dialog.",
+          );
+        if (auditError)
+          throw new Error(
+            `Voucher was printed, but print logging failed: ${
+              auditError instanceof Error
+                ? auditError.message
+                : "Unknown audit error."
+            }`,
+          );
+        return;
+      }
+
       await requestJson("/api/vouchers/output", {
         method: "POST",
         body: JSON.stringify({ action, ids }),
@@ -689,6 +747,11 @@ export function VoucherListPage({
           {error || success}
         </div>
       )}
+      {signatureError && (
+        <div className="notice notice-error" role="alert">
+          {signatureError}
+        </div>
+      )}
       <section className="panel">
         <div className="toolbar voucher-filters">
           <label>
@@ -728,10 +791,25 @@ export function VoucherListPage({
         </div>
         {admin && (
           <div className="toolbar voucher-bulk-actions">
+            <label>
+              Print style
+              <select
+                value={textStyle}
+                onChange={(event) =>
+                  setTextStyle(event.target.value as TextStyle)
+                }
+              >
+                {["normal", "hand1", "hand2", "hand3", "hand4", "hand5", "hand6", "hand7"].map((item) => (
+                  <option key={item} value={item}>
+                    {item === "normal" ? "Normal" : `Hand ${item.slice(4)}`}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button type="button" className="button button-secondary" disabled={busy || !selected.length} onClick={() => void approveSelected()}>
               <Check size={16} /> Approve selected
             </button>
-            <button type="button" className="button button-secondary" disabled={busy || !approvedSelected.length || approvedSelected.length > 2} onClick={() => void outputVoucher("PRINT", approvedSelected)}>
+            <button type="button" className="button button-secondary" disabled={busy || !signatureLoaded || Boolean(signatureError) || !approvedSelected.length || approvedSelected.length > 2} onClick={() => void outputVoucher("PRINT", approvedSelected)}>
               <Printer size={16} /> Print selected
             </button>
             <button type="button" className="button button-secondary" disabled={busy || !approvedSelected.length || approvedSelected.length > 200} onClick={() => void outputVoucher("DOWNLOAD", approvedSelected)}>
@@ -924,6 +1002,34 @@ export function VoucherListPage({
           </section>
         </div>
       )}
+      {printingVouchers &&
+        createPortal(
+          <div className={`vc-print-portal ${VOUCHER_FONT_VARS}`}>
+            <div className="vc-sheet">
+              {printingVouchers.map((voucher, index) => (
+                <Fragment key={voucher._id}>
+                  {index === 1 && (
+                    <div className="vc-cut" aria-hidden="true" />
+                  )}
+                  <div className="vc-slot">
+                    <VoucherPaper
+                      data={voucherToPaper(voucher)}
+                      textStyle={textStyle}
+                      signature={signature}
+                    />
+                  </div>
+                </Fragment>
+              ))}
+              {printingVouchers.length === 1 && (
+                <>
+                  <div className="vc-cut" aria-hidden="true" />
+                  <div className="vc-slot" />
+                </>
+              )}
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
