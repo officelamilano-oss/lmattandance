@@ -29,6 +29,7 @@ const listQuerySchema = z.object({
   q: z.string().trim().max(100).default(""),
 });
 
+
 const createSchema = z.object({
   outletId: objectIdSchema.optional(),
   action: z.enum(["SAVE_DRAFT", "SUBMIT", "APPROVE"]).default("SAVE_DRAFT"),

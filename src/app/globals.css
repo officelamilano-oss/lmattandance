@@ -16546,18 +16546,18 @@ body:has(.mobile-scrim) {
 }
 
 @media screen {
-  html:has(.vc-print-portal),
-  body:has(.vc-print-portal) {
+  html:has(.vc-print-portal.vc-print-standalone),
+  body:has(.vc-print-portal.vc-print-standalone) {
     min-height: 100%;
     margin: 0;
     background: #e9e6df;
   }
 
-  body:has(.vc-print-portal) > *:not(.vc-print-portal) {
+  body:has(.vc-print-portal.vc-print-standalone) > *:not(.vc-print-portal) {
     display: none !important;
   }
 
-  body:has(.vc-print-portal) .vc-print-portal {
+  body:has(.vc-print-portal.vc-print-standalone) .vc-print-portal.vc-print-standalone {
     display: block;
     box-sizing: border-box;
     min-height: 100vh;
@@ -16565,12 +16565,12 @@ body:has(.mobile-scrim) {
     background: #e9e6df;
   }
 
-  .vc-print-portal .voucher-print-toolbar {
+  .vc-print-portal.vc-print-standalone .voucher-print-toolbar {
     max-width: 210mm;
     margin: 0 auto 16px;
   }
 
-  .vc-print-portal .vc-sheet {
+  .vc-print-portal.vc-print-standalone .vc-sheet {
     margin: 0 auto 16px;
     box-shadow: 0 3px 18px rgb(28 25 23 / 18%);
   }
@@ -16852,6 +16852,10 @@ body:has(.mobile-scrim) {
   flex-wrap: wrap;
   align-items: end;
   padding: 16px;
+}
+
+.voucher-bulk-actions {
+  padding: 0 16px 16px;
 }
 
 .voucher-filters>label,

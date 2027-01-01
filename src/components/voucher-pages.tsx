@@ -2278,7 +2278,7 @@ export function VoucherPrintPage({
   }, [portalTarget, signatureError, signatureLoaded]);
   if (!portalTarget) return null;
   return createPortal(
-    <div className={`vc-print-portal ${VOUCHER_FONT_VARS}`}>
+    <div className={`vc-print-portal vc-print-standalone ${VOUCHER_FONT_VARS}`}>
       {signatureError && (
         <div className="notice notice-error" role="alert">
           {signatureError}
