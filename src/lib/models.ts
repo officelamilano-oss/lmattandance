@@ -458,6 +458,7 @@ export interface VoucherDocument {
   receivedBy: string;
   approvedByLabel: string;
   showSignature: boolean;
+  signatureVisibilitySetByAdmin?: boolean;
   status: VoucherStatus;
   submittedAt?: Date;
   submittedById?: ObjectId;

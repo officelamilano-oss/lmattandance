@@ -15566,6 +15566,7 @@ body:has(.mobile-scrim) {
 
 .vc-field input,
 .vc-field select,
+.vc-field .vc-date-trigger,
 .vc-rowedit input,
 .vc-rowedit textarea {
   box-sizing: border-box;
@@ -15588,14 +15589,217 @@ body:has(.mobile-scrim) {
   cursor: pointer;
 }
 
+.vc-field .vc-date-trigger {
+  display: flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vc-date-trigger svg {
+  flex: 0 0 auto;
+  color: var(--vc-accent);
+}
+
+.vc-date-placeholder {
+  color: var(--vc-muted);
+}
+
+.vc-date-picker {
+  position: relative;
+  width: 100%;
+}
+
+.vc-date-popover {
+  position: absolute;
+  z-index: 50;
+  top: calc(100% + 8px);
+  left: 0;
+  width: min(300px, calc(100vw - 48px));
+  padding: 12px;
+  border: 1px solid var(--vc-border);
+  border-radius: 12px;
+  background: var(--vc-card);
+  color: var(--vc-text);
+  box-shadow: 0 14px 34px rgb(28 25 23 / 20%);
+}
+
+.vc-date-popover-header {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.vc-date-popover-header strong {
+  color: var(--vc-text);
+  font-size: 14px;
+  text-align: center;
+}
+
+.vc-date-nav {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid var(--vc-border);
+  border-radius: 8px;
+  background: var(--vc-bg-input);
+  color: var(--vc-accent);
+  cursor: pointer;
+}
+
+.vc-date-nav:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.vc-date-weekdays,
+.vc-date-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.vc-date-weekdays {
+  margin-bottom: 5px;
+  color: var(--vc-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.vc-date-weekdays span {
+  padding: 5px 0;
+}
+
+.vc-date-day {
+  display: grid;
+  min-width: 0;
+  aspect-ratio: 1;
+  place-items: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--vc-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.vc-date-day.is-outside-month {
+  color: var(--vc-muted);
+  opacity: 0.55;
+}
+
+.vc-date-day.is-today {
+  border-color: var(--vc-accent);
+}
+
+.vc-date-day.is-selected,
+.vc-date-day.is-selected:hover:not(:disabled) {
+  border-color: var(--vc-accent);
+  background: var(--vc-accent);
+  color: #fff;
+}
+
+.vc-date-day:hover:not(:disabled),
+.vc-date-day:focus-visible:not(:disabled) {
+  background: var(--vc-accent-soft);
+  color: var(--vc-accent);
+}
+
+.vc-date-day.is-selected:hover:not(:disabled),
+.vc-date-day.is-selected:focus-visible:not(:disabled) {
+  background: var(--vc-accent);
+  color: #fff;
+}
+
+.vc-date-day:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+
+.vc-date-popover-footer {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--vc-border);
+}
+
+.vc-date-popover-footer button {
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vc-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.vc-date-popover-footer button:hover {
+  background: var(--vc-accent-soft);
+}
+
 .vc-field select option {
   background: var(--vc-card);
   color: var(--vc-text);
 }
 
-.vc-field select option:checked {
+.vc-field select option:checked,
+.vc-field select option:hover,
+.vc-field select option:focus {
   background: var(--vc-accent);
   color: #fff;
+}
+
+@supports (appearance: base-select) {
+  .vc-field select {
+    appearance: base-select;
+  }
+
+  .vc-field select::picker(select) {
+    appearance: base-select;
+    padding: 5px;
+    border: 1px solid var(--vc-border);
+    border-radius: 10px;
+    background: var(--vc-card);
+    color: var(--vc-text);
+    box-shadow: 0 12px 28px rgb(28 25 23 / 18%);
+  }
+
+  .vc-field select::picker-icon {
+    color: var(--vc-accent);
+    transition: rotate 160ms ease;
+  }
+
+  .vc-field select:open::picker-icon {
+    rotate: 180deg;
+  }
+
+  .vc-field select option {
+    padding: 8px 10px;
+    border-radius: 6px;
+  }
+
+  .vc-field select option:hover,
+  .vc-field select option:focus {
+    background: var(--vc-accent-soft);
+    color: var(--vc-accent);
+  }
+
+  .vc-field select option:checked,
+  .vc-field select option:checked:hover {
+    background: var(--vc-accent);
+    color: #fff;
+  }
 }
 
 .vc-field input[type="date"] {
@@ -15605,9 +15809,15 @@ body:has(.mobile-scrim) {
 }
 
 .vc-field input[type="date"]::-webkit-calendar-picker-indicator {
-  padding: 3px;
-  border-radius: 5px;
+  padding: 4px;
+  border-radius: 6px;
+  background-color: var(--vc-accent-soft);
   cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.vc-field input[type="date"]::-webkit-calendar-picker-indicator:hover {
+  background-color: var(--vc-accent);
 }
 
 .vc-field input:disabled {
@@ -15616,6 +15826,7 @@ body:has(.mobile-scrim) {
 
 .vc-field input:focus,
 .vc-field select:focus,
+.vc-field .vc-date-trigger:focus-visible,
 .vc-rowedit input:focus,
 .vc-rowedit textarea:focus {
   border-color: var(--vc-accent);
@@ -16111,6 +16322,11 @@ body:has(.mobile-scrim) {
   font-size: var(--hand-size);
 }
 
+.vc-voucher .vc-drow .vc-detail-val {
+  font-size: 11pt;
+  font-weight: 700;
+}
+
 /* Row 1: [empty] [TITLE centered] [No. : ____] */
 .vc-top {
   display: grid;
@@ -16329,6 +16545,37 @@ body:has(.mobile-scrim) {
   display: none;
 }
 
+@media screen {
+  html:has(.vc-print-portal),
+  body:has(.vc-print-portal) {
+    min-height: 100%;
+    margin: 0;
+    background: #e9e6df;
+  }
+
+  body:has(.vc-print-portal) > *:not(.vc-print-portal) {
+    display: none !important;
+  }
+
+  body:has(.vc-print-portal) .vc-print-portal {
+    display: block;
+    box-sizing: border-box;
+    min-height: 100vh;
+    padding: 16px;
+    background: #e9e6df;
+  }
+
+  .vc-print-portal .voucher-print-toolbar {
+    max-width: 210mm;
+    margin: 0 auto 16px;
+  }
+
+  .vc-print-portal .vc-sheet {
+    margin: 0 auto 16px;
+    box-shadow: 0 3px 18px rgb(28 25 23 / 18%);
+  }
+}
+
 @page vc-voucher {
   size: A4 portrait;
   margin: 0;
@@ -16380,6 +16627,10 @@ body:has(.mobile-scrim) {
   align-items: start;
 }
 
+.voucher-loading-editor {
+  align-items: stretch;
+}
+
 .voucher-loading-indicator {
   display: inline-flex;
   align-items: center;
@@ -16400,6 +16651,8 @@ body:has(.mobile-scrim) {
 
 .voucher-loading-form,
 .voucher-loading-preview {
+  box-sizing: border-box;
+  min-height: 590px;
   padding: 20px;
 }
 
@@ -16528,6 +16781,11 @@ body:has(.mobile-scrim) {
   grid-template-columns: minmax(0, 1fr) minmax(120px, 180px) auto;
   gap: 10px;
   align-items: end;
+}
+
+.voucher-detail-rows .vc-field input.voucher-detail-input {
+  font-size: 15px;
+  font-weight: 700;
 }
 
 .voucher-paper-scope {
@@ -16860,11 +17118,30 @@ body:has(.mobile-scrim) {
   .voucher-editor-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .voucher-loading-form,
+  .voucher-loading-preview {
+    min-height: 420px;
+  }
+
+  .voucher-loading-preview i {
+    min-height: 380px;
+  }
 }
 
 @media (max-width: 640px) {
   .voucher-loading-fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .voucher-loading-form,
+  .voucher-loading-preview {
+    min-height: 540px;
+  }
+
+  .vc-date-popover {
+    right: 0;
+    left: auto;
   }
 
   .voucher-editor-pair {
@@ -16876,7 +17153,7 @@ body:has(.mobile-scrim) {
   }
 
   .voucher-loading-preview i {
-    min-height: 380px;
+    min-height: 500px;
   }
 
   .voucher-loading-filters {

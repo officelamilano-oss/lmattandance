@@ -191,6 +191,9 @@ export async function POST(request: Request) {
         createdById: actor.id,
         updatedById: actor.id,
         ...body.voucher,
+        showSignature:
+          actor.role === "OUTLET_USER" ? true : body.voucher.showSignature,
+        signatureVisibilitySetByAdmin: actor.role === "MAIN_ADMIN",
         voucherNo,
         voucherNoNormalized: voucherNo.toLocaleUpperCase("en-IN"),
         rows: body.voucher.rows,

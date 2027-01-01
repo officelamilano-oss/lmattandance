@@ -42,6 +42,7 @@ export async function PATCH(
       {
         $set: {
           showSignature,
+          signatureVisibilitySetByAdmin: true,
           updatedById: actor.id,
           updatedAt: new Date(),
         },

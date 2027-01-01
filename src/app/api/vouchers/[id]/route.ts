@@ -68,6 +68,15 @@ export async function PATCH(request: Request, context: RouteContext) {
       {
         $set: {
           ...parsed,
+          showSignature:
+            actor.role === "MAIN_ADMIN"
+              ? parsed.showSignature
+              : voucher.signatureVisibilitySetByAdmin === true
+                ? voucher.showSignature
+                : true,
+          signatureVisibilitySetByAdmin:
+            actor.role === "MAIN_ADMIN" ||
+            voucher.signatureVisibilitySetByAdmin === true,
           voucherNo,
           voucherNoNormalized: voucherNo.toLocaleUpperCase("en-IN"),
           totalPaise: totalVoucherPaise(parsed.rows),

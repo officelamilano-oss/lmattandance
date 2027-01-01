@@ -16,7 +16,10 @@ import {
 } from "react";
 import {
   ArrowLeft,
+  CalendarDays,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Download,
   Eye,
   FileSpreadsheet,
@@ -33,7 +36,11 @@ import {
   type TextStyle,
   type VoucherData,
 } from "@/components/add-voucher-page";
-import { formatIndianAmountInWords, parseAmountToPaise } from "@/lib/voucher-format";
+import {
+  formatIndianAmountInWords,
+  isVoucherDateAfterToday,
+  parseAmountToPaise,
+} from "@/lib/voucher-format";
 
 type VoucherStatus = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED";
 type VoucherRow = { id: string; lineNo: number; details: string; amountPaise: number };
@@ -53,6 +60,7 @@ export type VoucherView = {
   receivedBy: string;
   approvedByLabel: string;
   showSignature: boolean;
+  signatureVisibilitySetByAdmin?: boolean;
   status: VoucherStatus;
   submittedAt?: string | Date;
   approvedAt?: string | Date;
@@ -137,16 +145,18 @@ export function VoucherPageLoading({
   );
 }
 
-function subscribeToHydration() {
-  return () => {};
+function subscribeToPortalTarget(onStoreChange: () => void) {
+  if (typeof document === "undefined") return () => {};
+  document.addEventListener("DOMContentLoaded", onStoreChange);
+  return () => document.removeEventListener("DOMContentLoaded", onStoreChange);
 }
 
-function getClientSnapshot() {
-  return true;
+function getPortalTarget() {
+  return typeof document === "undefined" ? null : document.body;
 }
 
-function getServerSnapshot() {
-  return false;
+function getServerPortalTarget() {
+  return null;
 }
 
 const emptyVoucher = (today: string): VoucherForm => ({
@@ -162,6 +172,194 @@ const emptyVoucher = (today: string): VoucherForm => ({
   approvedBy: "",
   showSignature: true,
 });
+
+function parseVoucherDate(value: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return date.getFullYear() === Number(match[1]) &&
+    date.getMonth() === Number(match[2]) - 1 &&
+    date.getDate() === Number(match[3])
+    ? date
+    : null;
+}
+
+function toVoucherDateOnly(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function formatVoucherDate(value: string): string {
+  const [year, month, day] = value.split("-");
+  return year && month && day ? `${day}/${month}/${year}` : "";
+}
+
+function VoucherDatePicker({
+  value,
+  today,
+  onChange,
+  onFocus,
+  onBlur,
+}: {
+  value: string;
+  today: string;
+  onChange: (value: string) => void;
+  onFocus: () => void;
+  onBlur: () => void;
+}) {
+  const todayDate = parseVoucherDate(today) ?? new Date();
+  const [open, setOpen] = useState(false);
+  const [visibleMonth, setVisibleMonth] = useState(
+    () => parseVoucherDate(value) ?? todayDate,
+  );
+  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const year = visibleMonth.getFullYear();
+  const month = visibleMonth.getMonth();
+  const firstDay = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const cellCount = Math.ceil((firstDay.getDay() + daysInMonth) / 7) * 7;
+  const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+  const canGoNext = monthKey < today.slice(0, 7);
+  const days = Array.from({ length: cellCount }, (_, index) =>
+    new Date(year, month, index - firstDay.getDay() + 1),
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (
+        event.target instanceof Node &&
+        !containerRef.current?.contains(event.target)
+      )
+        setOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [open]);
+
+  function setDate(date: string) {
+    onChange(date);
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
+
+  return (
+    <div className="vc-date-picker" ref={containerRef}>
+      <button
+        type="button"
+        className="vc-date-trigger"
+        ref={triggerRef}
+        aria-label="Voucher date"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onClick={() => {
+          if (!open) {
+            setVisibleMonth(parseVoucherDate(value) ?? todayDate);
+          }
+          setOpen((current) => !current);
+        }}
+      >
+        <span className={value ? "" : "vc-date-placeholder"}>
+          {formatVoucherDate(value) || "DD/MM/YYYY"}
+        </span>
+        <CalendarDays size={16} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="vc-date-popover" role="dialog" aria-label="Choose date">
+          <div className="vc-date-popover-header">
+            <button
+              type="button"
+              className="vc-date-nav"
+              aria-label="Previous month"
+              onClick={() =>
+                setVisibleMonth(new Date(year, month - 1, 1))
+              }
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <strong>
+              {visibleMonth.toLocaleDateString("en-IN", {
+                month: "long",
+                year: "numeric",
+              })}
+            </strong>
+            <button
+              type="button"
+              className="vc-date-nav"
+              aria-label="Next month"
+              disabled={!canGoNext}
+              onClick={() =>
+                setVisibleMonth(new Date(year, month + 1, 1))
+              }
+            >
+              <ChevronRight size={17} />
+            </button>
+          </div>
+          <div className="vc-date-weekdays" aria-hidden="true">
+            {["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].map((day) => (
+              <span key={day}>{day}</span>
+            ))}
+          </div>
+          <div className="vc-date-days" aria-label="Calendar dates">
+            {days.map((date) => {
+              const dateOnly = toVoucherDateOnly(date);
+              const isOutsideMonth = date.getMonth() !== month;
+              const isToday = dateOnly === today;
+              const isSelected = dateOnly === value;
+              return (
+                <button
+                  type="button"
+                  key={dateOnly}
+                  className={[
+                    "vc-date-day",
+                    isOutsideMonth ? "is-outside-month" : "",
+                    isToday ? "is-today" : "",
+                    isSelected ? "is-selected" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  aria-label={date.toLocaleDateString("en-IN", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                  aria-pressed={isSelected}
+                  disabled={dateOnly > today}
+                  onClick={() => setDate(dateOnly)}
+                >
+                  {date.getDate()}
+                </button>
+              );
+            })}
+          </div>
+          <div className="vc-date-popover-footer">
+            <button type="button" onClick={() => setDate("")}>
+              Clear
+            </button>
+            <button type="button" onClick={() => setDate(today)}>
+              Today
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
@@ -195,7 +393,20 @@ function voucherToPaper(voucher: VoucherView): VoucherData {
     })),
     receivedBy: voucher.receivedBy,
     approvedBy: voucher.approvedByLabel,
-    showSignature: voucher.showSignature,
+    showSignature:
+      voucher.signatureVisibilitySetByAdmin === true
+        ? voucher.showSignature
+        : true,
+  };
+}
+
+function normalizeVoucherSignatureVisibility(voucher: VoucherView): VoucherView {
+  return {
+    ...voucher,
+    showSignature:
+      voucher.signatureVisibilitySetByAdmin === true
+        ? voucher.showSignature
+        : true,
   };
 }
 
@@ -209,6 +420,8 @@ function formatAmount(paise: number) {
 
 function useVoucherSignature(enabled = true) {
   const [signature, setSignature] = useState("");
+  const [loaded, setLoaded] = useState(!enabled);
+  const [error, setError] = useState("");
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
@@ -221,20 +434,27 @@ function useVoucherSignature(enabled = true) {
         if (response.status === 204) return;
         if (!response.ok) throw new Error("Unable to load the approver signature.");
         objectUrl = URL.createObjectURL(await response.blob());
+        const image = new Image();
+        image.src = objectUrl;
+        await image.decode();
         setSignature(objectUrl);
       })
       .catch((error: unknown) => {
-        if (!controller.signal.aborted)
-          console.error(
-            error instanceof Error ? error.message : "Unable to load signature.",
-          );
+        if (controller.signal.aborted) return;
+        const message =
+          error instanceof Error ? error.message : "Unable to load signature.";
+        console.error(message);
+        setError(message);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoaded(true);
       });
     return () => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [enabled]);
-  return signature;
+  return { signature, loaded, error };
 }
 
 function PaperPreview({
@@ -300,7 +520,7 @@ export function VoucherListPage({
   canSeeSignature?: boolean;
 }) {
   const router = useRouter();
-  const signature = useVoucherSignature(canSeeSignature);
+  const { signature } = useVoucherSignature(canSeeSignature);
   const [vouchers, setVouchers] = useState<VoucherView[]>([]);
   const [outlets, setOutlets] = useState<VoucherOutlet[]>([]);
   const [initialLoading, setInitialLoading] = useState(true);
@@ -328,7 +548,7 @@ export function VoucherListPage({
     const result = await requestJson<{ vouchers: VoucherView[] }>(
       `/api/vouchers?${params.toString()}`,
     );
-    setVouchers(result.vouchers);
+    setVouchers(result.vouchers.map(normalizeVoucherSignatureVisibility));
   }, [fromDate, outletId, query, status, toDate]);
 
   useEffect(() => {
@@ -653,12 +873,22 @@ export function VoucherListPage({
                             body: JSON.stringify({ showSignature }),
                           });
                           setPreview((current) =>
-                            current ? { ...current, showSignature } : current,
+                            current
+                              ? {
+                                  ...current,
+                                  showSignature,
+                                  signatureVisibilitySetByAdmin: true,
+                                }
+                              : current,
                           );
                           setVouchers((current) =>
                             current.map((item) =>
                               item._id === preview._id
-                                ? { ...item, showSignature }
+                                ? {
+                                    ...item,
+                                    showSignature,
+                                    signatureVisibilitySetByAdmin: true,
+                                  }
                                 : item,
                             ),
                           );
@@ -710,10 +940,9 @@ export function VoucherEditorPage({
   canReadVouchers?: boolean;
 }) {
   const router = useRouter();
-  const signature = useVoucherSignature(admin);
+  const { signature } = useVoucherSignature(admin);
   const [form, setForm] = useState<VoucherForm>(() => ({
     ...emptyVoucher(today),
-    showSignature: admin,
   }));
   const [outlets, setOutlets] = useState<VoucherOutlet[]>([]);
   const [selectedOutletId, setSelectedOutletId] = useState("");
@@ -786,7 +1015,10 @@ export function VoucherEditorPage({
           })),
           receivedBy: voucher.receivedBy,
           approvedBy: voucher.approvedByLabel,
-          showSignature: voucher.showSignature,
+          showSignature:
+            voucher.signatureVisibilitySetByAdmin === true
+              ? voucher.showSignature
+              : true,
         });
       })
       .catch((caught: unknown) =>
@@ -855,6 +1087,7 @@ export function VoucherEditorPage({
     receivedBy: form.receivedBy,
     approvedByLabel: form.approvedBy,
     showSignature: admin && form.showSignature,
+    signatureVisibilitySetByAdmin: admin,
     status: existing?.status ?? "DRAFT",
     source: existing?.source ?? "MANUAL",
     createdAt: existing?.createdAt ?? "",
@@ -880,6 +1113,8 @@ export function VoucherEditorPage({
     const voucherNo = form.voucherNumber.trim();
     if (!voucherNo) throw new Error("Voucher no. is required.");
     if (!form.date) throw new Error("Date is required.");
+    if (isVoucherDateAfterToday(form.date, today))
+      throw new Error("Voucher date cannot be in the future.");
     const rows = form.rows
       .filter((row) => row.details.trim() || row.amount.trim())
       .map((row, index) => {
@@ -908,7 +1143,7 @@ export function VoucherEditorPage({
       rows,
       receivedBy: form.receivedBy,
       approvedByLabel: admin ? form.approvedBy : "",
-      showSignature: admin ? form.showSignature : false,
+      showSignature: form.showSignature,
     };
   }
 
@@ -946,7 +1181,7 @@ export function VoucherEditorPage({
         setSuccess("Voucher submitted for approval.");
         if (canReadVouchers) router.push("/vouchers");
         else {
-          setForm({ ...emptyVoucher(today), showSignature: false });
+          setForm(emptyVoucher(today));
           setNumberLoading(true);
           setNumberRefresh((current) => current + 1);
         }
@@ -975,6 +1210,82 @@ export function VoucherEditorPage({
     }));
   }
 
+  const outletField = (
+    <label className="vc-field" key="outlet">
+      Outlet
+      <select
+        required
+        value={selectedOutletId}
+        onChange={(event) => {
+          setError("");
+          setNumberLoading(Boolean(event.target.value));
+          setForm((current) => ({ ...current, voucherNumber: "" }));
+          setSelectedOutletId(event.target.value);
+        }}
+      >
+        <option value="">Select outlet</option>
+        {outlets.map((outlet) => (
+          <option key={outlet._id} value={outlet._id}>
+            {outlet.code} · {outlet.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  const voucherNumberField = (
+    <label className="vc-field" key="voucher-number">
+      Voucher no. (auto)
+      <input
+        required
+        readOnly
+        value={form.voucherNumber}
+        onFocus={() => setHighlightedField("voucherNumber")}
+        onBlur={() => setHighlightedField(null)}
+      />
+    </label>
+  );
+  const dateField = (
+    <div className="vc-field" key="voucher-date">
+      <span>Date</span>
+      <VoucherDatePicker
+        value={form.date}
+        today={today}
+        onChange={(date) => update({ date })}
+        onFocus={() => setHighlightedField("date")}
+        onBlur={() => setHighlightedField(null)}
+      />
+    </div>
+  );
+  const receivedFromField = (
+    <label className="vc-field" key="received-from">
+      Received from (Outlet Name)
+      <input
+        value={form.receivedFrom}
+        onFocus={() => setHighlightedField("receivedFrom")}
+        onBlur={() => setHighlightedField(null)}
+        onChange={(event) => update({ receivedFrom: event.target.value })}
+      />
+    </label>
+  );
+  const wordsField = (
+    <label className="vc-field" key="words">
+      Sum of Rupees (in words)
+      <input
+        disabled={form.wordsAuto}
+        value={
+          form.wordsAuto
+            ? totalPaise
+              ? formatIndianAmountInWords(totalPaise)
+              : ""
+            : form.words
+        }
+        onFocus={() => setHighlightedField("words")}
+        onBlur={() => setHighlightedField(null)}
+        onChange={(event) => update({ words: event.target.value })}
+      />
+    </label>
+  );
+
   if (loading || numberLoading || outletsLoading)
     return <VoucherPageLoading kind="editor" />;
 
@@ -1001,59 +1312,27 @@ export function VoucherEditorPage({
       {(error || success) && <div className={`notice ${error ? "notice-error" : "notice-success"}`}>{error || success}</div>}
       <div className={`vc-page voucher-editor-grid ${VOUCHER_FONT_VARS}`}>
         <section className="panel voucher-editor">
-          {admin && !voucherId && (
-            <label className="vc-field">
-              Outlet
-              <select
-                required
-                value={selectedOutletId}
-                onChange={(event) => {
-                  setError("");
-                  setNumberLoading(Boolean(event.target.value));
-                  setForm((current) => ({ ...current, voucherNumber: "" }));
-                  setSelectedOutletId(event.target.value);
-                }}
-              >
-                <option value="">Select outlet</option>
-                {outlets.map((outlet) => (
-                  <option key={outlet._id} value={outlet._id}>
-                    {outlet.code} · {outlet.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           <div className="voucher-number-date-row">
-            <label className="vc-field">Voucher no. (auto)<input required readOnly value={form.voucherNumber} onFocus={() => setHighlightedField("voucherNumber")} onBlur={() => setHighlightedField(null)} /></label>
-            <label className="vc-field">Date<input required type="date" value={form.date} onFocus={() => setHighlightedField("date")} onBlur={() => setHighlightedField(null)} onChange={(event) => update({ date: event.target.value })} /></label>
+            {admin && !voucherId && outletField}
+            {voucherNumberField}
+            {!(admin && !voucherId) && dateField}
           </div>
-          <div className="voucher-number-date-row voucher-editor-pair">
-            <label className="vc-field">
-              Received from (Outlet Name)
-              <input
-                value={form.receivedFrom}
-                onFocus={() => setHighlightedField("receivedFrom")}
-                onBlur={() => setHighlightedField(null)}
-                onChange={(event) => update({ receivedFrom: event.target.value })}
-              />
-            </label>
-            <label className="vc-field">
-              Sum of Rupees (in words)
-              <input
-                disabled={form.wordsAuto}
-                value={
-                  form.wordsAuto
-                    ? totalPaise
-                      ? formatIndianAmountInWords(totalPaise)
-                      : ""
-                    : form.words
-                }
-                onFocus={() => setHighlightedField("words")}
-                onBlur={() => setHighlightedField(null)}
-                onChange={(event) => update({ words: event.target.value })}
-              />
-            </label>
-          </div>
+          {admin && !voucherId ? (
+            <>
+              <div className="voucher-number-date-row voucher-editor-pair">
+                {dateField}
+                {receivedFromField}
+              </div>
+              <div className="voucher-number-date-row voucher-editor-pair is-single">
+                {wordsField}
+              </div>
+            </>
+          ) : (
+            <div className="voucher-number-date-row voucher-editor-pair">
+              {receivedFromField}
+              {wordsField}
+            </div>
+          )}
           <label className="vc-check">
             <input type="checkbox" checked={form.wordsAuto} onFocus={() => setHighlightedField("words")} onBlur={() => setHighlightedField(null)} onChange={(event) => update({ wordsAuto: event.target.checked })} />
             Total amount ko words mein automatically likhein
@@ -1082,7 +1361,18 @@ export function VoucherEditorPage({
             <h2>Details &amp; amounts</h2>
             {form.rows.map((row, index) => (
               <div className="voucher-detail-row" key={row.id}>
-                <label className="vc-field">Details<input value={row.details} onFocus={() => setHighlightedField("details")} onBlur={() => setHighlightedField(null)} onChange={(event) => updateRow(index, { details: event.target.value })} /></label>
+                <label className="vc-field">
+                  Details
+                  <input
+                    className="voucher-detail-input"
+                    value={row.details}
+                    onFocus={() => setHighlightedField("details")}
+                    onBlur={() => setHighlightedField(null)}
+                    onChange={(event) =>
+                      updateRow(index, { details: event.target.value })
+                    }
+                  />
+                </label>
                 <label className="vc-field">
                   Amount (Rs.)
                   <input
@@ -1187,7 +1477,7 @@ export function VoucherEditorPage({
 }
 
 export function VoucherImportPage() {
-  const signature = useVoucherSignature();
+  const { signature } = useVoucherSignature();
   const [file, setFile] = useState<File | null>(null);
   const [previewRows, setPreviewRows] = useState<Array<{
     row: number;
@@ -1864,24 +2154,45 @@ export function VoucherPrintPage({
   mode: "download" | "print";
   initialTextStyle?: TextStyle;
 }) {
-  const signature = useVoucherSignature();
+  const {
+    signature,
+    loaded: signatureLoaded,
+    error: signatureError,
+  } = useVoucherSignature();
   const [textStyle, setTextStyle] = useState<TextStyle>(initialTextStyle);
-  const ready = useSyncExternalStore(
-    subscribeToHydration,
-    getClientSnapshot,
-    getServerSnapshot,
+  const portalTarget = useSyncExternalStore(
+    subscribeToPortalTarget,
+    getPortalTarget,
+    getServerPortalTarget,
   );
   useEffect(() => {
-    if (!ready) return;
+    if (!portalTarget || !signatureLoaded || signatureError) return;
     const timer = window.setTimeout(() => window.print(), 400);
     return () => window.clearTimeout(timer);
-  }, [ready]);
-  if (!ready) return null;
+  }, [portalTarget, signatureError, signatureLoaded]);
+  if (!portalTarget) return null;
   return createPortal(
     <div className={`vc-print-portal ${VOUCHER_FONT_VARS}`}>
+      {signatureError && (
+        <div className="notice notice-error" role="alert">
+          {signatureError}
+        </div>
+      )}
       <div className="voucher-print-toolbar">
         <label>Text style<select value={textStyle} onChange={(event) => setTextStyle(event.target.value as TextStyle)}>{["normal", "hand1", "hand2", "hand3", "hand4", "hand5", "hand6", "hand7"].map((item) => <option key={item} value={item}>{item === "normal" ? "Normal" : `Hand ${item.slice(4)}`}</option>)}</select></label>
-        <button type="button" className="button button-primary" onClick={() => window.print()}>{mode === "download" ? <Download size={16} /> : <Printer size={16} />}{mode === "download" ? "Save as PDF" : "Print"}</button>
+        <button
+          type="button"
+          className="button button-primary"
+          disabled={!signatureLoaded || Boolean(signatureError)}
+          onClick={() => window.print()}
+        >
+          {mode === "download" ? <Download size={16} /> : <Printer size={16} />}
+          {signatureLoaded
+            ? mode === "download"
+              ? "Save as PDF"
+              : "Print"
+            : "Loading signature..."}
+        </button>
       </div>
       {Array.from({ length: Math.ceil(vouchers.length / 2) }, (_, index) => {
         const pair = vouchers.slice(index * 2, index * 2 + 2);
@@ -1898,6 +2209,6 @@ export function VoucherPrintPage({
         );
       })}
     </div>,
-    document.body,
+    portalTarget,
   );
 }

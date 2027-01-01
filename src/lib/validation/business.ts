@@ -6,6 +6,7 @@ import {
   staffPermissionSet,
   staffPermissionValues,
 } from "@/lib/access-control";
+import { isVoucherDateAfterToday } from "@/lib/voucher-format";
 
 export const employeeSchema = z.object({
   employeeCode: z.string().trim().min(1).max(30),
@@ -179,6 +180,13 @@ export const voucherInputSchema = z
     showSignature: z.boolean().default(true),
   })
   .superRefine((voucher, context) => {
+    if (isVoucherDateAfterToday(voucher.voucherDate)) {
+      context.addIssue({
+        code: "custom",
+        path: ["voucherDate"],
+        message: "Voucher date cannot be in the future.",
+      });
+    }
     if (!voucher.rows.some((row) => row.amountPaise > 0)) {
       context.addIssue({
         code: "custom",

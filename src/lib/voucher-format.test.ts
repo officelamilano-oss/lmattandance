@@ -4,11 +4,18 @@ import {
   formatIndianAmountInWords,
   formatRupees,
   getTodayInIndia,
+  isVoucherDateAfterToday,
   parseAmountToPaise,
 } from "./voucher-format";
 
 test("uses India local date for new vouchers", () => {
   assert.equal(getTodayInIndia(new Date("2026-11-28T20:30:00.000Z")), "2026-11-29");
+});
+
+test("allows voucher dates through today but rejects future dates", () => {
+  assert.equal(isVoucherDateAfterToday("2026-11-28", "2026-11-29"), false);
+  assert.equal(isVoucherDateAfterToday("2026-11-29", "2026-11-29"), false);
+  assert.equal(isVoucherDateAfterToday("2026-11-30", "2026-11-29"), true);
 });
 
 test("parses rupee amounts to paise without rounding", () => {

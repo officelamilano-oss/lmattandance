@@ -484,7 +484,7 @@ export function VoucherPaper({
             return (
               <Fragment key={index}>
                 <div className="vc-c-details vc-drow">
-                  <span className="vc-val">{row.text}</span>
+                  <span className="vc-val vc-detail-val">{row.text}</span>
                 </div>
                 <div
                   className="vc-c-rs vc-amt vc-val"

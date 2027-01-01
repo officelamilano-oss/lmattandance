@@ -59,6 +59,13 @@ export function getTodayInIndia(date: Date = new Date()): string {
   return `${dateValues.year}-${dateValues.month}-${dateValues.day}`;
 }
 
+export function isVoucherDateAfterToday(
+  voucherDate: string,
+  today: string = getTodayInIndia(),
+): boolean {
+  return voucherDate > today;
+}
+
 function underHundredWords(value: number): string {
   if (value < 20) return SMALL_NUMBER_WORDS[value];
   const tens = TENS_WORDS[Math.floor(value / 10)];
