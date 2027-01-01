@@ -2,7 +2,7 @@ import "../../../../globals.css";
 import { ObjectId } from "mongodb";
 import { redirect } from "next/navigation";
 import { VoucherPrintPage, type VoucherView } from "@/components/voucher-pages";
-import type { VoucherDocument } from "@/lib/models";
+import type { OutletDocument, VoucherDocument } from "@/lib/models";
 import { getDb } from "@/lib/mongodb";
 import { requireActor } from "@/lib/permissions";
 
@@ -41,6 +41,24 @@ export default async function VoucherPrintRoute({
       status: "APPROVED",
     })
     .toArray();
+  const outletIds = [
+    ...new Map(
+      documents.map((voucher) => [
+        voucher.outletId.toHexString(),
+        voucher.outletId,
+      ]),
+    ).values(),
+  ];
+  const outlets = outletIds.length
+    ? await db
+        .collection<OutletDocument>("outlets")
+        .find({ _id: { $in: outletIds } })
+        .project({ code: 1, name: 1 })
+        .toArray()
+    : [];
+  const outletById = new Map(
+    outlets.map((outlet) => [outlet._id.toHexString(), outlet]),
+  );
   const byId = new Map(documents.map((voucher) => [voucher._id.toHexString(), voucher]));
   const vouchers: VoucherView[] = ids.flatMap((id) => {
     const voucher = byId.get(id);
@@ -49,6 +67,12 @@ export default async function VoucherPrintRoute({
       ...voucher,
       _id: voucher._id.toHexString(),
       outletId: voucher.outletId.toHexString(),
+      outlet: outletById.get(voucher.outletId.toHexString())
+        ? {
+            code: outletById.get(voucher.outletId.toHexString())!.code,
+            name: outletById.get(voucher.outletId.toHexString())!.name,
+          }
+        : null,
       createdById: voucher.createdById.toHexString(),
       rows: voucher.rows,
       createdAt: voucher.createdAt.toISOString(),

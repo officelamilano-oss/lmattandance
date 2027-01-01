@@ -4,7 +4,7 @@ import { writeAudit } from "@/lib/audit";
 import { apiError, readJson } from "@/lib/http";
 import { getDb } from "@/lib/mongodb";
 import { getActor } from "@/lib/permissions";
-import type { VoucherDocument } from "@/lib/models";
+import type { OutletDocument, VoucherDocument } from "@/lib/models";
 import { voucherInputSchema } from "@/lib/validation/business";
 import { objectIdSchema } from "@/lib/validation/common";
 import {
@@ -42,7 +42,18 @@ export async function GET(_request: Request, context: RouteContext) {
   try {
     const result = await findVoucher(context);
     if ("response" in result) return result.response;
-    return NextResponse.json({ voucher: result.voucher });
+    const outlet = await result.db
+      .collection<OutletDocument>("outlets")
+      .findOne(
+        { _id: result.voucher.outletId },
+        { projection: { code: 1, name: 1 } },
+      );
+    return NextResponse.json({
+      voucher: {
+        ...result.voucher,
+        outlet: outlet ? { code: outlet.code, name: outlet.name } : null,
+      },
+    });
   } catch (error) {
     return apiError(error);
   }

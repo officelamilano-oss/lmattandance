@@ -36,6 +36,7 @@ import {
   formatRupees,
   parseAmountToPaise,
 } from "@/lib/voucher-format";
+import { DEFAULT_VOUCHER_COMPANY_NAME } from "@/lib/voucher-company";
 
 /* ---------- Handwriting fonts (3 options) ---------- */
 const hand1 = Caveat({ subsets: ["latin"], variable: "--vc-font-1", display: "swap" });
@@ -128,7 +129,6 @@ const TEXT_STYLES: { id: TextStyle; label: string }[] = [
 ];
 
 const MAX_ROWS = 8;
-const VOUCHER_TITLE = "MFW FOODS PRIVATE LIMITED"; // fixed
 const SHEET_WIDTH_MM = 210;
 
 /* ---------- Signature storage (browser me save, refresh pe nahi jayega) ---------- */
@@ -374,11 +374,13 @@ export function VoucherPaper({
   data,
   textStyle,
   signature,
+  companyName = DEFAULT_VOUCHER_COMPANY_NAME,
   highlightField,
 }: {
   data: VoucherData;
   textStyle: TextStyle;
   signature: string;
+  companyName?: string;
   highlightField?: string | null;
 }) {
   const hasAmount = hasAnyAmount(data);
@@ -406,7 +408,7 @@ export function VoucherPaper({
     <article className={className}>
       {/* Row 1: title in the center, No. on the right */}
       <div className="vc-top">
-        <div className="vc-title">{VOUCHER_TITLE}</div>
+        <div className="vc-title">{companyName}</div>
         <div
           className="vc-no"
           data-vc-highlight={highlightField === "voucherNumber" ? "true" : undefined}

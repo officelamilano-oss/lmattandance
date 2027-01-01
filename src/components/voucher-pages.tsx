@@ -41,6 +41,7 @@ import {
   isVoucherDateAfterToday,
   parseAmountToPaise,
 } from "@/lib/voucher-format";
+import { getVoucherCompanyName } from "@/lib/voucher-company";
 
 type VoucherStatus = "DRAFT" | "SUBMITTED" | "APPROVED" | "REJECTED";
 type VoucherRow = { id: string; lineNo: number; details: string; amountPaise: number };
@@ -500,6 +501,7 @@ function PaperPreview({
                 data={voucherToPaper(voucher)}
                 textStyle={textStyle}
                 signature={signature}
+                companyName={getVoucherCompanyName(voucher.outlet?.name)}
                 highlightField={highlightField}
               />
             </div>
@@ -555,7 +557,16 @@ export function VoucherListPage({
     const result = await requestJson<{ vouchers: VoucherView[] }>(
       `/api/vouchers?${params.toString()}`,
     );
-    setVouchers(result.vouchers.map(normalizeVoucherSignatureVisibility));
+    setVouchers(
+      result.vouchers
+        .map(normalizeVoucherSignatureVisibility)
+        .sort((first, second) =>
+          first.voucherNo.localeCompare(second.voucherNo, "en-IN", {
+            numeric: true,
+            sensitivity: "base",
+          }),
+        ),
+    );
   }, [fromDate, outletId, query, status, toDate]);
 
   useEffect(() => {
@@ -1016,6 +1027,7 @@ export function VoucherListPage({
                       data={voucherToPaper(voucher)}
                       textStyle={textStyle}
                       signature={signature}
+                      companyName={getVoucherCompanyName(voucher.outlet?.name)}
                     />
                   </div>
                 </Fragment>
@@ -1053,7 +1065,7 @@ export function VoucherEditorPage({
   const [outlets, setOutlets] = useState<VoucherOutlet[]>([]);
   const [selectedOutletId, setSelectedOutletId] = useState("");
   const [numberRefresh, setNumberRefresh] = useState(0);
-  const [outletsLoading, setOutletsLoading] = useState(admin && !voucherId);
+  const [outletsLoading, setOutletsLoading] = useState(!voucherId);
   const [existing, setExisting] = useState<VoucherView | null>(null);
   const [loading, setLoading] = useState(Boolean(voucherId));
   const [numberLoading, setNumberLoading] = useState(!voucherId && !admin);
@@ -1064,13 +1076,18 @@ export function VoucherEditorPage({
   const [highlightedField, setHighlightedField] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!admin || voucherId) return;
+    if (voucherId) return;
     let active = true;
     void requestJson<VoucherOutlet[]>("/api/vouchers/outlets?activeOnly=1")
       .then((result) => {
         if (!active) return;
         const activeOutlets = result.filter((outlet) => outlet.active !== false);
         setOutlets(activeOutlets);
+        if (!admin) {
+          if (activeOutlets.length === 1)
+            setSelectedOutletId(activeOutlets[0]._id);
+          return;
+        }
         const headOffice = activeOutlets.find(
           (outlet) => outlet.name.trim().toLowerCase() === "head office",
         );
@@ -1172,9 +1189,17 @@ export function VoucherEditorPage({
     (sum, row) => sum + parseAmountToPaise(row.amount),
     0,
   );
+  const selectedOutlet = outlets.find(
+    (outlet) => outlet._id === selectedOutletId,
+  );
   const previewData: VoucherView = {
     _id: existing?._id ?? "",
     outletId: existing?.outletId ?? "",
+    outlet:
+      existing?.outlet ??
+      (selectedOutlet
+        ? { code: selectedOutlet.code, name: selectedOutlet.name }
+        : null),
     createdById: existing?.createdById ?? "",
     voucherNo: form.voucherNumber,
     voucherDate: form.date,
@@ -2307,7 +2332,7 @@ export function VoucherPrintPage({
             {pair.map((voucher, pairIndex) => (
               <Fragment key={voucher._id}>
                 {pairIndex === 1 && <div className="vc-cut" aria-hidden="true" />}
-                <div className="vc-slot"><VoucherPaper data={voucherToPaper(voucher)} textStyle={textStyle} signature={signature} /></div>
+                <div className="vc-slot"><VoucherPaper data={voucherToPaper(voucher)} textStyle={textStyle} signature={signature} companyName={getVoucherCompanyName(voucher.outlet?.name)} /></div>
               </Fragment>
             ))}
             {pair.length === 1 && <><div className="vc-cut" aria-hidden="true" /><div className="vc-slot" /></>}
