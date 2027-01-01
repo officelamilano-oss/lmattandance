@@ -137,9 +137,10 @@ function formatAmount(paise: number) {
   }).format(paise / 100);
 }
 
-function useVoucherSignature() {
+function useVoucherSignature(enabled = true) {
   const [signature, setSignature] = useState("");
   useEffect(() => {
+    if (!enabled) return;
     const controller = new AbortController();
     let objectUrl = "";
     void fetch("/api/vouchers/signature", {
@@ -162,7 +163,7 @@ function useVoucherSignature() {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, []);
+  }, [enabled]);
   return signature;
 }
 
@@ -217,9 +218,17 @@ function PaperPreview({
   );
 }
 
-export function VoucherListPage({ admin = false }: { admin?: boolean }) {
+export function VoucherListPage({
+  admin = false,
+  canCreate = false,
+  canSeeSignature = admin,
+}: {
+  admin?: boolean;
+  canCreate?: boolean;
+  canSeeSignature?: boolean;
+}) {
   const router = useRouter();
-  const signature = useVoucherSignature();
+  const signature = useVoucherSignature(canSeeSignature);
   const [vouchers, setVouchers] = useState<VoucherView[]>([]);
   const [outlets, setOutlets] = useState<VoucherOutlet[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -356,6 +365,9 @@ export function VoucherListPage({ admin = false }: { admin?: boolean }) {
         <div className="toolbar">
           {admin ? (
             <>
+              <Link className="button button-primary" href="/vouchers/new">
+                New voucher
+              </Link>
               <Link className="button button-secondary" href="/admin/vouchers/import">
                 <FileSpreadsheet size={16} /> Import Excel
               </Link>
@@ -364,9 +376,11 @@ export function VoucherListPage({ admin = false }: { admin?: boolean }) {
               </Link>
             </>
           ) : (
-            <Link className="button button-primary" href="/vouchers/new">
-              New voucher
-            </Link>
+            canCreate && (
+              <Link className="button button-primary" href="/vouchers/new">
+                New voucher
+              </Link>
+            )
           )}
         </div>
       </header>
@@ -608,22 +622,67 @@ export function VoucherEditorPage({
   today,
   voucherId,
   admin = false,
+  canReadVouchers = true,
 }: {
   today: string;
   voucherId?: string;
   admin?: boolean;
+  canReadVouchers?: boolean;
 }) {
   const router = useRouter();
-  const signature = useVoucherSignature();
-  const [form, setForm] = useState<VoucherForm>(() => emptyVoucher(today));
+  const signature = useVoucherSignature(admin);
+  const [form, setForm] = useState<VoucherForm>(() => ({
+    ...emptyVoucher(today),
+    showSignature: admin,
+  }));
+  const [outlets, setOutlets] = useState<VoucherOutlet[]>([]);
+  const [selectedOutletId, setSelectedOutletId] = useState("");
+  const [numberRefresh, setNumberRefresh] = useState(0);
+  const [outletsLoading, setOutletsLoading] = useState(admin && !voucherId);
   const [existing, setExisting] = useState<VoucherView | null>(null);
   const [loading, setLoading] = useState(Boolean(voucherId));
-  const [numberLoading, setNumberLoading] = useState(!voucherId);
+  const [numberLoading, setNumberLoading] = useState(!voucherId && !admin);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [highlightedField, setHighlightedField] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!admin || voucherId) return;
+    let active = true;
+    void requestJson<VoucherOutlet[]>("/api/outlets")
+      .then((result) => {
+        if (!active) return;
+        const activeOutlets = result.filter((outlet) => outlet.active !== false);
+        setOutlets(activeOutlets);
+        const headOffice = activeOutlets.find(
+          (outlet) => outlet.name.trim().toLowerCase() === "head office",
+        );
+        if (headOffice) {
+          setNumberLoading(true);
+          setSelectedOutletId(headOffice._id);
+        } else {
+          setError(
+            activeOutlets.length
+              ? "Head Office outlet was not found. Please select an outlet."
+              : "No active outlets are available for vouchers.",
+          );
+        }
+      })
+      .catch((caught: unknown) => {
+        if (active)
+          setError(
+            caught instanceof Error
+              ? caught.message
+              : "Unable to load outlets.",
+          );
+      })
+      .finally(() => active && setOutletsLoading(false));
+    return () => {
+      active = false;
+    };
+  }, [admin, voucherId]);
 
   useEffect(() => {
     if (!voucherId) return;
@@ -661,8 +720,16 @@ export function VoucherEditorPage({
 
   useEffect(() => {
     if (voucherId) return;
+    if (admin && !selectedOutletId) return;
     let active = true;
-    void requestJson<{ voucherNo: string }>("/api/vouchers/next-number")
+    const params = new URLSearchParams();
+    if (admin) params.set("outletId", selectedOutletId);
+    const nextNumberUrl = admin
+      ? `/api/vouchers/next-number?${params.toString()}`
+      : "/api/vouchers/next-number";
+    void requestJson<{ voucherNo: string }>(
+      nextNumberUrl,
+    )
       .then(({ voucherNo }) => {
         if (active)
           setForm((current) => ({ ...current, voucherNumber: voucherNo }));
@@ -681,7 +748,7 @@ export function VoucherEditorPage({
     return () => {
       active = false;
     };
-  }, [voucherId]);
+  }, [admin, numberRefresh, selectedOutletId, voucherId]);
 
   const totalPaise = form.rows.reduce(
     (sum, row) => sum + parseAmountToPaise(row.amount),
@@ -707,7 +774,7 @@ export function VoucherEditorPage({
     totalPaise,
     receivedBy: form.receivedBy,
     approvedByLabel: form.approvedBy,
-    showSignature: form.showSignature,
+    showSignature: admin && form.showSignature,
     status: existing?.status ?? "DRAFT",
     source: existing?.source ?? "MANUAL",
     createdAt: existing?.createdAt ?? "",
@@ -728,6 +795,8 @@ export function VoucherEditorPage({
   }
 
   function toPayload() {
+    if (admin && !selectedOutletId)
+      throw new Error("Select an outlet for this voucher.");
     const voucherNo = form.voucherNumber.trim();
     if (!voucherNo) throw new Error("Voucher no. is required.");
     if (!form.date) throw new Error("Date is required.");
@@ -759,7 +828,7 @@ export function VoucherEditorPage({
       rows,
       receivedBy: form.receivedBy,
       approvedByLabel: admin ? form.approvedBy : "",
-      showSignature: form.showSignature,
+      showSignature: admin ? form.showSignature : false,
     };
   }
 
@@ -783,16 +852,28 @@ export function VoucherEditorPage({
       } else {
         const result = await requestJson<{ voucher: VoucherView }>("/api/vouchers", {
           method: "POST",
-          body: JSON.stringify({ action, voucher }),
+          body: JSON.stringify({
+            action,
+            ...(admin ? { outletId: selectedOutletId } : {}),
+            voucher,
+          }),
         });
         id = result.voucher._id;
       }
       if (action === "SUBMIT") {
         setSuccess("Voucher submitted for approval.");
-        router.push("/vouchers");
+        if (canReadVouchers) router.push("/vouchers");
+        else {
+          setForm({ ...emptyVoucher(today), showSignature: false });
+          setNumberLoading(true);
+          setNumberRefresh((current) => current + 1);
+        }
       } else if (id) {
         setSuccess("Draft saved.");
-        if (!existing) router.push(`/vouchers/${id}`);
+        if (!existing && (admin || canReadVouchers))
+          router.push(
+            admin ? `/admin/vouchers/${id}/edit` : `/vouchers/${id}`,
+          );
       }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to save voucher.");
@@ -812,8 +893,12 @@ export function VoucherEditorPage({
     }));
   }
 
-  if (loading || numberLoading)
-    return <div className="content-area"><p>Loading voucher...</p></div>;
+  if (loading || numberLoading || outletsLoading)
+    return (
+      <div className="content-area">
+        <p>{outletsLoading ? "Loading outlets..." : "Loading voucher..."}</p>
+      </div>
+    );
 
   return (
     <div className="content-area">
@@ -830,6 +915,28 @@ export function VoucherEditorPage({
       {(error || success) && <div className={`notice ${error ? "notice-error" : "notice-success"}`}>{error || success}</div>}
       <div className={`vc-page voucher-editor-grid ${VOUCHER_FONT_VARS}`}>
         <section className="panel voucher-editor">
+          {admin && !voucherId && (
+            <label className="vc-field">
+              Outlet
+              <select
+                required
+                value={selectedOutletId}
+                onChange={(event) => {
+                  setError("");
+                  setNumberLoading(Boolean(event.target.value));
+                  setForm((current) => ({ ...current, voucherNumber: "" }));
+                  setSelectedOutletId(event.target.value);
+                }}
+              >
+                <option value="">Select outlet</option>
+                {outlets.map((outlet) => (
+                  <option key={outlet._id} value={outlet._id}>
+                    {outlet.code} · {outlet.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <div className="voucher-number-date-row">
             <label className="vc-field">Voucher no. (auto)<input required readOnly value={form.voucherNumber} onFocus={() => setHighlightedField("voucherNumber")} onBlur={() => setHighlightedField(null)} /></label>
             <label className="vc-field">Date<input required type="date" value={form.date} onFocus={() => setHighlightedField("date")} onBlur={() => setHighlightedField(null)} onChange={(event) => update({ date: event.target.value })} /></label>
@@ -862,7 +969,9 @@ export function VoucherEditorPage({
             </>
           )}
           <div className="toolbar">
-            <button type="button" className="button button-secondary" disabled={busy} onClick={() => void save("SAVE_DRAFT")}>{admin ? "Save changes" : "Save draft"}</button>
+            {(admin || canReadVouchers) && (
+              <button type="button" className="button button-secondary" disabled={busy || (admin && !selectedOutletId)} onClick={() => void save("SAVE_DRAFT")}>{admin && existing ? "Save changes" : "Save draft"}</button>
+            )}
             <button type="button" className="button button-secondary" onClick={() => setPreviewOpen(true)}><Eye size={16} /> Preview</button>
             {!admin && <button type="button" className="button button-primary" disabled={busy} onClick={() => void save("SUBMIT")}><Send size={16} /> Submit for approval</button>}
           </div>

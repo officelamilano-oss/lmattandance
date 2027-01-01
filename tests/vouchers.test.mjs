@@ -4,6 +4,7 @@ import { ObjectId } from "mongodb";
 import {
   canDeleteVoucher,
   canEditVoucher,
+  canSubmitVoucher,
   canTransitionVoucher,
   canViewVoucher,
   getNextVoucherSequenceNumber,
@@ -63,6 +64,18 @@ test("voucher status transitions enforce outlet and admin workflows", () => {
   assert.equal(canTransitionVoucher("MAIN_ADMIN", "SUBMITTED", "APPROVE"), true);
   assert.equal(canTransitionVoucher("MAIN_ADMIN", "SUBMITTED", "REJECT"), true);
   assert.equal(canTransitionVoucher("MAIN_ADMIN", "APPROVED", "REJECT"), false);
+});
+
+test("voucher creation permission also allows outlet users to submit", () => {
+  assert.equal(
+    canSubmitVoucher("OUTLET_USER", ["voucher.create"], 1),
+    true,
+  );
+  assert.equal(canSubmitVoucher("OUTLET_USER", ["voucher.submit"], 1), false);
+  assert.equal(
+    canSubmitVoucher("OUTLET_USER", ["voucher.create"], 2),
+    false,
+  );
 });
 
 test("voucher input validates amounts, detail text, and maximum rows", () => {

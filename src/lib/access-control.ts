@@ -1,4 +1,4 @@
-import type { Permission } from "@/lib/models";
+import type { Permission, UserRole } from "@/lib/models";
 
 export const designationPermissionGroups: Array<{
   title: string;
@@ -63,8 +63,10 @@ export const designationPermissionGroups: Array<{
     title: "Vouchers",
     permissions: [
       { value: "voucher.read", label: "View outlet vouchers" },
-      { value: "voucher.create", label: "Create outlet vouchers" },
-      { value: "voucher.submit", label: "Submit outlet vouchers for approval" },
+      {
+        value: "voucher.create",
+        label: "Create outlet vouchers and submit for approval",
+      },
     ],
   },
   {
@@ -77,7 +79,18 @@ export const designationPermissionGroups: Array<{
     title: "About Us",
     permissions: [{ value: "about.read", label: "View About Us" }],
   },
+  {
+    title: "Notes",
+    permissions: [{ value: "notes.hide", label: "Hide Notes from this user" }],
+  },
 ];
+
+export function canViewNotes(
+  role: UserRole,
+  permissions: readonly Permission[],
+) {
+  return role === "MAIN_ADMIN" || !permissions.includes("notes.hide");
+}
 
 export const designationOnlyPermissionSet = new Set<Permission>(["about.read"]);
 
@@ -99,6 +112,7 @@ export const allPermissionValues = Array.from(
     ...designationPermissionGroups.flatMap((group) =>
       group.permissions.map((permission) => permission.value),
     ),
+    "voucher.submit",
     ...mainAdminPermissionValues,
   ]),
 ) as [Permission, ...Permission[]];

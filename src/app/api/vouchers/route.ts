@@ -13,7 +13,12 @@ import type {
 } from "@/lib/models";
 import { voucherInputSchema } from "@/lib/validation/business";
 import { dateOnlySchema, objectIdSchema } from "@/lib/validation/common";
-import { canTransitionVoucher, getVoucherOutletId, totalVoucherPaise } from "@/lib/vouchers";
+import {
+  canSubmitVoucher,
+  canTransitionVoucher,
+  getVoucherOutletId,
+  totalVoucherPaise,
+} from "@/lib/vouchers";
 import { allocateNextVoucherNumber } from "@/lib/voucher-sequence";
 
 const listQuerySchema = z.object({
@@ -151,7 +156,7 @@ export async function POST(request: Request) {
     const body = createSchema.parse(await readJson<unknown>(request));
     if (
       body.action === "SUBMIT" &&
-      (!actor.permissions.includes("voucher.submit") ||
+      (!canSubmitVoucher(actor.role, actor.permissions, actor.outletIds.length) ||
         !canTransitionVoucher(actor.role, "DRAFT", "SUBMIT"))
     )
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getActor } from "@/lib/permissions";
+import { canViewNotes } from "@/lib/access-control";
 import { getDb } from "@/lib/mongodb";
 import { apiError, readJson } from "@/lib/http";
 
@@ -90,6 +91,8 @@ export async function GET(request: Request) {
         { error: "Authentication required." },
         { status: 401 },
       );
+    if (!canViewNotes(actor.role, actor.permissions))
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
 
     const document = await (await getDb())
       .collection<NotesDocument>("notes")
@@ -115,6 +118,8 @@ export async function POST(request: Request) {
         { error: "Authentication required." },
         { status: 401 },
       );
+    if (!canViewNotes(actor.role, actor.permissions))
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
 
     const migration = migrationSchema.parse(await readJson<unknown>(request));
     const imported = storedStore(migration.store);
@@ -178,6 +183,8 @@ export async function PUT(request: Request) {
         { error: "Authentication required." },
         { status: 401 },
       );
+    if (!canViewNotes(actor.role, actor.permissions))
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
 
     const store = storedStore(storeSchema.parse(await readJson<unknown>(request)));
     const collection = (await getDb()).collection<NotesDocument>("notes");

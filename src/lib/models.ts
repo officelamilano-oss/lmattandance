@@ -10,7 +10,7 @@ export type Permission =
   | "employees.shift.manage" | "employees.face.manage" | "face.reports.read"
   | "voucher.read" | "voucher.create" | "voucher.submit" | "voucher.approve"
   | "voucher.download" | "voucher.print" | "voucher.import" | "voucher.settings"
-  | "voucher.export";
+  | "voucher.export" | "notes.hide";
 
 export interface UserDocument {
   _id: ObjectId;

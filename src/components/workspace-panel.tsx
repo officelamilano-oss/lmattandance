@@ -8578,7 +8578,16 @@
       setEditingId(id);
       setName(designation?.name ?? "");
       setDescription(designation?.description ?? "");
-      setPermissions(designation?.permissions ?? []);
+      const savedPermissions = designation?.permissions ?? [];
+      if (savedPermissions.includes("voucher.submit")) {
+        const nextPermissions = new Set(
+          savedPermissions.filter(
+            (permission) => permission !== "voucher.submit",
+          ),
+        );
+        nextPermissions.add("voucher.create");
+        setPermissions([...nextPermissions]);
+      } else setPermissions(savedPermissions);
       setError("");
     }
 

@@ -1,5 +1,6 @@
 import { ObjectId } from "mongodb";
 import type {
+  Permission,
   UserRole,
   VoucherDocument,
   VoucherStatus,
@@ -72,6 +73,18 @@ export function canTransitionVoucher(
   if (action === "APPROVE" || action === "REJECT")
     return role === "MAIN_ADMIN" && from === "SUBMITTED";
   return false;
+}
+
+export function canSubmitVoucher(
+  role: UserRole,
+  permissions: readonly Permission[],
+  outletCount: number,
+) {
+  return (
+    role === "OUTLET_USER" &&
+    permissions.includes("voucher.create") &&
+    outletCount === 1
+  );
 }
 
 export function totalVoucherPaise(

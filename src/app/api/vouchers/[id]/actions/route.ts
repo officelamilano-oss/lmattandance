@@ -7,7 +7,7 @@ import { getDb } from "@/lib/mongodb";
 import { getActor } from "@/lib/permissions";
 import type { VoucherDocument } from "@/lib/models";
 import { objectIdSchema } from "@/lib/validation/common";
-import { canTransitionVoucher } from "@/lib/vouchers";
+import { canSubmitVoucher, canTransitionVoucher } from "@/lib/vouchers";
 
 const actionSchema = z.object({
   action: z.enum(["SUBMIT", "APPROVE", "REJECT"]),
@@ -33,9 +33,7 @@ export async function POST(
       )
         return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     } else if (
-      actor.role !== "OUTLET_USER" ||
-      !actor.permissions.includes("voucher.submit") ||
-      actor.outletIds.length !== 1
+      !canSubmitVoucher(actor.role, actor.permissions, actor.outletIds.length)
     ) {
       return NextResponse.json({ error: "Forbidden." }, { status: 403 });
     }

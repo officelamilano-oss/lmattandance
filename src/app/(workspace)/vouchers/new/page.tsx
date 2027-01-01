@@ -4,6 +4,12 @@ import { requireActor } from "@/lib/permissions";
 import { getTodayInIndia } from "@/lib/voucher-format";
 
 export default async function NewVoucherPage() {
-  await requireActor("voucher.create");
-  return <VoucherEditorPage today={getTodayInIndia()} />;
+  const actor = await requireActor("voucher.create");
+  return (
+    <VoucherEditorPage
+      today={getTodayInIndia()}
+      admin={actor.role === "MAIN_ADMIN"}
+      canReadVouchers={actor.permissions.includes("voucher.read")}
+    />
+  );
 }

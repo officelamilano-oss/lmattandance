@@ -16,6 +16,7 @@ import type { Permission, UserRole } from "@/lib/models";
 import type { AdvanceView, WorkspaceData } from "@/lib/ui-types";
 import type { DesktopSyncStatus } from "@/types/desktop-app";
 import { clientRequestCache } from "@/lib/client-request-cache";
+import { canViewNotes } from "@/lib/access-control";
 
 type AppNotification = {
   id: string;
@@ -27,7 +28,7 @@ type AppNotification = {
   advance?: AdvanceView;
 };
 
-const navigation: Array<{ href: string; label: string; sidebarLabel?: string; icon: typeof LayoutDashboard; permission?: Permission; mainAdminOnly?: boolean; always?: boolean }> = [
+const navigation: Array<{ href: string; label: string; sidebarLabel?: string; icon: typeof LayoutDashboard; permission?: Permission; mainAdminOnly?: boolean; always?: boolean; hiddenByPermission?: Permission }> = [
   { href: "/", label: "Dashboard", icon: House, permission: "dashboard.read" },
   { href: "/attendance", label: "Attendance", icon: CalendarDays, permission: "attendance.read" },
   { href: "/kiosk", label: "Face Attendance Kiosk", sidebarLabel: "Face Attendance", icon: ScanFace, permission: "attendance.write" },
@@ -41,10 +42,11 @@ const navigation: Array<{ href: string; label: string; sidebarLabel?: string; ic
   { href: "/reports", label: "Reports & exports", icon: FileSpreadsheet, permission: "reports.export" },
   { href: "/face-log", label: "Face Attendance Reports", icon: Activity, permission: "face.reports.read" },
   { href: "/vouchers", label: "My vouchers", icon: Receipt, permission: "voucher.read" },
+  { href: "/vouchers/new", label: "Create voucher", icon: Receipt, permission: "voucher.create" },
   { href: "/admin/vouchers", label: "Voucher approvals", icon: Receipt, permission: "voucher.approve", mainAdminOnly: true },
   { href: "/active-logs", label: "Active logs", icon: ClipboardList, permission: "audit.read" },
   { href: "/settings", label: "Settings", icon: Settings2, permission: "settings.manage" },
-  { href: "/notes", label: "Notes", icon: FileText, always: true },
+  { href: "/notes", label: "Notes", icon: FileText, always: true, hiddenByPermission: "notes.hide" },
   { href: "/about", label: "About Us", icon: BookOpen, permission: "about.read" },
 ];
 
@@ -304,7 +306,20 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
     window.localStorage.setItem(storageKey, JSON.stringify(next));
     setDismissedNotifications(next);
   }
-  const items = navigation.filter((item) => item.always || user.role === "MAIN_ADMIN" || (!item.mainAdminOnly && item.permission !== undefined && user.permissions.includes(item.permission)));
+  const items = navigation.filter((item) => {
+    if (user.role === "MAIN_ADMIN") return true;
+    if (item.mainAdminOnly) return false;
+    if (
+      item.hiddenByPermission === "notes.hide" &&
+      !canViewNotes(user.role, user.permissions)
+    )
+      return false;
+    return (
+      item.always ||
+      (item.permission !== undefined &&
+        user.permissions.includes(item.permission))
+    );
+  });
   return (
     <div className={`app-frame${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`}>
       <aside

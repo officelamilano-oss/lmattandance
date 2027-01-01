@@ -23,6 +23,8 @@ export async function GET(request: Request) {
     const actor = await getActor();
     if (!actor)
       return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+    if (actor.role !== "MAIN_ADMIN")
+      return NextResponse.json({ error: "Forbidden." }, { status: 403 });
 
     const url = new URL(request.url);
     const requestedId = url.searchParams.get("id");
